@@ -1,0 +1,67 @@
+{
+  "name": "tp-emails",
+  "version": "1.0.0",
+  "description": "Modelos de e-mail da TP Consultoria",
+  "main": "src/main.js",
+  "scripts": {
+    "dist": "electron-builder --win --x64 --publish never",
+    "release": "electron-builder --win --x64 --publish always"
+  },
+  "author": "TP Consultoria",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "productName": "TP E-mails",
+  "private": true,
+  "build": {
+    "appId": "br.com.tpconsultoria.emails",
+    "productName": "TP E-mails",
+    "copyright": "© TP Consultoria em Gestão de Benefícios",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "TP-E-mails-Setup-${version}.${ext}",
+      "executableName": "TP E-mails"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "TP E-mails",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Wiizzi2",
+        "repo": "tp-emails-app",
+        "releaseType": "release"
+      }
+    ]
+  }
+}
