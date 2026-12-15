@@ -1,0 +1,119 @@
+'use strict';
+/* Ligação do TP E-mails com a base central (Supabase).
+   Roda no processo principal: a página nunca vê chaves nem sessão. */
+const { app, safeStorage } = require('electron');
+const fs = require('fs');
+const path = require('path');
+
+let sb = null, push = () => {}, canal = null, eu = null;
+
+/* config.json: {"url":"https://xxxx.supabase.co","anonKey":"..."} (a chave anon é pública por natureza; a segurança está nas regras do banco) */
+function lerConfig() {
+  for (const p of [path.join(app.getPath('userData'), 'config-base.json'), path.join(__dirname, 'config.json')]) {
+    try { const c = JSON.parse(fs.readFileSync(p, 'utf8')); if (/^https:\/\/\S+\.supabase\.co\/?$/.test(c.url || '') && /^ey|^sb_publishable_/.test(c.anonKey || '')) return c; } catch {}
+  }
+  return null;
+}
+
+/* sessão guardada criptografada pelo Windows (DPAPI) */
+const arqSessao = () => path.join(app.getPath('userData'), 'sessao.bin');
+const cofre = {
+  ler() { try { const b = fs.readFileSync(arqSessao()); const t = safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(b) : b.toString('utf8'); return JSON.parse(t); } catch { return {}; } },
+  gravar(o) { try { const t = JSON.stringify(o); fs.writeFileSync(arqSessao(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(t) : Buffer.from(t)); } catch {} }
+};
+const storage = {
+  getItem: k => cofre.ler()[k] ?? null,
+  setItem: (k, v) => { const o = cofre.ler(); o[k] = v; cofre.gravar(o); },
+  removeItem: k => { const o = cofre.ler(); delete o[k]; cofre.gravar(o); }
+};
+
+function iniciar(onEvento) {
+  push = onEvento || push;
+  const cfg = lerConfig();
+  if (!cfg) return false;
+  const { createClient } = require('@supabase/supabase-js');
+  const WebSocket = require('ws');
+  sb = createClient(cfg.url, cfg.anonKey, {
+    auth: { storage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+    realtime: { transport: WebSocket, params: { eventsPerSecond: 5 } }
+  });
+  sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') { eu = null; pararTempoReal(); push('sessao', null); } });
+  return true;
+}
+
+const erro = e => ({ erro: traduz((e && (e.message || e.error_description)) || String(e)) });
+function traduz(m) {
+  if (/Invalid login credentials/i.test(m)) return 'E-mail ou senha incorretos.';
+  if (/Email not confirmed/i.test(m)) return 'Confirme o seu e-mail antes de entrar (veja a caixa de entrada).';
+  if (/fetch failed|network|ENOTFOUND|ECONN/i.test(m)) return 'Sem conexão com a base. Confira a internet.';
+  return m;
+}
+const ok = async (p) => { try { const r = await p; if (r && r.error) return erro(r.error); return { dados: r ? r.data : null }; } catch (e) { return erro(e); } };
+
+async function perfil() {
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) return null;
+  const { data } = await sb.from('perfis').select('id,email,nome,membro,area,papel,ativo').eq('id', user.id).single();
+  return data || { id: user.id, email: user.email, ativo: false };
+}
+
+async function sessao() {
+  if (!sb) return { config: false };
+  try { eu = await perfil(); } catch { eu = null; }
+  if (eu && eu.ativo) iniciarTempoReal();
+  return { config: true, perfil: eu };
+}
+
+async function entrar(email, senha) {
+  if (!sb) return { erro: 'Base não configurada.' };
+  const r = await sb.auth.signInWithPassword({ email: String(email || '').trim().toLowerCase(), password: String(senha || '') });
+  if (r.error) return erro(r.error);
+  eu = await perfil();
+  if (!eu || !eu.ativo) { await sb.auth.signOut(); return { erro: 'Seu acesso ainda não foi liberado. Peça ao administrador para incluir o seu e-mail na equipe.' }; }
+  iniciarTempoReal();
+  return { perfil: eu };
+}
+async function sair() { if (sb) await sb.auth.signOut(); eu = null; pararTempoReal(); return true; }
+async function esqueci(email) { if (!sb) return { erro: 'Base não configurada.' }; return ok(sb.auth.resetPasswordForEmail(String(email || '').trim().toLowerCase())); }
+async function trocarSenha(nova) { if (!sb) return { erro: 'Base não configurada.' }; return ok(sb.auth.updateUser({ password: String(nova || '') })); }
+
+/* ---------- avisos em tempo real ---------- */
+function iniciarTempoReal() {
+  if (!sb || canal || !eu) return;
+  canal = sb.channel('tp-' + eu.id)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'recados' }, p => { if (p.new && p.new.de !== eu.id) push('recado', p.new); })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'tarefas' }, () => push('fila', null))
+    .subscribe();
+}
+function pararTempoReal() { if (canal && sb) sb.removeChannel(canal); canal = null; }
+
+/* ---------- operações ---------- */
+const api = {
+  sessao, entrar, sair, esqueci, trocarSenha,
+  registrarEnvio: (c, modelo, assunto, dados) => ok(sb.rpc('registrar_envio', { p_cliente: c, p_modelo: modelo, p_assunto: assunto, p_dados: dados || {} })),
+  buscarClientes: (q) => ok(sb.rpc('buscar_clientes', { q: String(q || ''), lim: 25 })),
+  cliente: async (id) => {
+    try {
+      const [c, e, ev, b, t] = await Promise.all([
+        sb.from('clientes').select('*, consultor:perfis!clientes_consultor_id_fkey(nome,membro)').eq('id', id).single(),
+        sb.from('envios').select('id,modelo,assunto,created_at,autor:perfis!envios_enviado_por_fkey(nome)').eq('cliente_id', id).order('created_at', { ascending: false }).limit(100),
+        sb.from('eventos').select('id,tipo,descricao,created_at,autor:perfis(nome)').eq('cliente_id', id).order('created_at', { ascending: false }).limit(200),
+        sb.from('beneficiarios').select('*').eq('cliente_id', id).order('created_at'),
+        sb.from('tarefas').select('*').eq('cliente_id', id).order('criada_em', { ascending: false })
+      ]);
+      for (const r of [c, e, ev, b, t]) if (r.error) return erro(r.error);
+      return { dados: { cliente: c.data, envios: e.data, eventos: ev.data, vidas: b.data, tarefas: t.data } };
+    } catch (x) { return erro(x); }
+  },
+  nota: (cid, texto) => ok(sb.from('eventos').insert({ cliente_id: cid, tipo: 'nota', descricao: String(texto || '').slice(0, 2000), autor: eu && eu.id })),
+  envios: () => ok(sb.from('envios').select('id,modelo,assunto,created_at,cliente:clientes(id,codigo,nome),autor:perfis!envios_enviado_por_fkey(nome)').order('created_at', { ascending: false }).limit(80)),
+  fila: () => ok(sb.from('tarefas').select('id,tipo,titulo,area_resp,status,criada_em,cliente:clientes(id,codigo,nome,contato,email,cnpj,telefone,operadora,plano),origem:envios!tarefas_origem_envio_fkey(created_at,autor:perfis!envios_enviado_por_fkey(nome))').eq('status', 'pendente').order('criada_em')),
+  concluirTarefa: (id) => ok(sb.from('tarefas').update({ status: 'feita', concluida_em: new Date().toISOString(), concluida_por: eu && eu.id }).eq('id', id)),
+  equipe: () => ok(sb.from('perfis').select('id,nome,membro,area,papel').eq('ativo', true).order('nome')),
+  recados: () => ok(sb.from('recados').select('*, remetente:perfis!recados_de_fkey(nome,membro), destino:perfis!recados_para_fkey(nome), cliente:clientes(codigo,nome), leituras:recado_leituras(perfil_id,lido_em,leitor:perfis(nome))').order('created_at', { ascending: false }).limit(80)),
+  pendentes: () => ok(sb.rpc('recados_pendentes').select('*, remetente:perfis!recados_de_fkey(nome,membro), cliente:clientes(codigo,nome)')),
+  enviarRecado: (r) => ok(sb.from('recados').insert({ de: eu && eu.id, para: r.para || null, para_area: r.para_area || null, cliente_id: r.cliente_id || null, texto: String(r.texto || '').slice(0, 4000), obrigatorio: r.obrigatorio !== false })),
+  marcarLido: (id) => ok(sb.from('recado_leituras').upsert({ recado_id: id, perfil_id: eu && eu.id }, { onConflict: 'recado_id,perfil_id', ignoreDuplicates: true }))
+};
+
+module.exports = { iniciar, api, ativo: () => !!sb };

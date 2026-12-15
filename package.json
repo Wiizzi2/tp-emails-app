@@ -1,6 +1,6 @@
 {
   "name": "tp-emails",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "Modelos de e-mail da TP Consultoria",
   "main": "src/main.js",
   "scripts": {
@@ -14,7 +14,9 @@
     "electron-builder": "^25.1.8"
   },
   "dependencies": {
-    "electron-updater": "^6.8.11"
+    "@supabase/supabase-js": "^2.120.1",
+    "electron-updater": "^6.8.11",
+    "ws": "^8.23.2"
   },
   "productName": "TP E-mails",
   "private": true,

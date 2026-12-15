@@ -1,8 +1,9 @@
 'use strict';
-const { app, BrowserWindow, Menu, shell, ipcMain, clipboard, dialog } = require('electron');
+const { app, BrowserWindow, Menu, shell, ipcMain, clipboard, dialog, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { autoUpdater } = require('electron-updater');
+const base = require('./backend');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 app.setAppUserModelId('br.com.tpconsultoria.emails');
@@ -56,6 +57,20 @@ ipcMain.handle('version', () => app.getVersion());
 ipcMain.handle('get-startup', () => app.getLoginItemSettings().openAtLogin);
 ipcMain.handle('set-startup', (e, on) => { app.setLoginItemSettings({ openAtLogin: !!on }); const c = readCfg(); c.startupSet = true; writeCfg(c); return !!on; });
 
+/* base central: login, clientes, envios, fila e recados */
+function avisar(tipo, dados) {
+  if (!win || win.isDestroyed()) return;
+  win.webContents.send('tp:evento', tipo, dados);
+  if (tipo === 'recado') {
+    if (win.isMinimized()) win.restore();
+    win.show(); win.focus(); win.flashFrame(true);
+    if (Notification.isSupported()) new Notification({ title: 'TP E-mails · novo recado', body: String((dados && dados.texto) || '').slice(0, 140), icon: path.join(__dirname, 'icon.png') }).show();
+  }
+}
+for (const [nome, fn] of Object.entries(base.api)) {
+  ipcMain.handle('sys:' + nome, async (e, ...a) => { if (!base.ativo() && nome !== 'sessao') return { erro: 'Base não configurada.' }; try { return await fn(...a); } catch (x) { return { erro: String((x && x.message) || x) }; } });
+}
+
 /* atualização automática: baixa em segundo plano e instala ao fechar (ou na hora, se a pessoa quiser) */
 function setupUpdates() {
   if (!app.isPackaged) return;
@@ -77,6 +92,8 @@ app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(
 app.whenReady().then(() => {
   const c = readCfg();
   if (!c.startupSet && app.isPackaged) { app.setLoginItemSettings({ openAtLogin: true }); c.startupSet = true; writeCfg(c); }
+  base.iniciar(avisar);
   createWindow(); setupUpdates();
+  win.on('focus', () => win.flashFrame(false));
 });
 app.on('window-all-closed', () => app.quit());

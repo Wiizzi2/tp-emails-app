@@ -6,3 +6,9 @@ contextBridge.exposeInMainWorld('tpApp', {
   getStartup: () => ipcRenderer.invoke('get-startup'),
   setStartup: on => ipcRenderer.invoke('set-startup', on)
 });
+/* base central (só funções; nada de chave ou sessão chega à página) */
+const sys = {};
+for (const n of ['sessao','entrar','sair','esqueci','trocarSenha','registrarEnvio','buscarClientes','cliente','nota','envios','fila','concluirTarefa','equipe','recados','pendentes','enviarRecado','marcarLido'])
+  sys[n] = (...a) => ipcRenderer.invoke('sys:' + n, ...a);
+sys.aoEvento = cb => { const f = (e, t, d) => cb(t, d); ipcRenderer.on('tp:evento', f); return () => ipcRenderer.removeListener('tp:evento', f); };
+contextBridge.exposeInMainWorld('tpSys', sys);
