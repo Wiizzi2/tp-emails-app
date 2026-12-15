@@ -4,7 +4,8 @@ contextBridge.exposeInMainWorld('tpApp', {
   copy: (html, text) => ipcRenderer.invoke('copy', html, text),
   version: () => ipcRenderer.invoke('version'),
   getStartup: () => ipcRenderer.invoke('get-startup'),
-  setStartup: on => ipcRenderer.invoke('set-startup', on)
+  setStartup: on => ipcRenderer.invoke('set-startup', on),
+  plataforma: process.platform
 });
 /* base central (só funções; nada de chave ou sessão chega à página) */
 const sys = {};

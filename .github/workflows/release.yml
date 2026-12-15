@@ -1,5 +1,5 @@
-# Gera o instalador num Windows de verdade e publica a versão.
-# Dispara quando chega uma tag v* (ex.: v1.0.1). Os PCs da equipe baixam a atualização sozinhos.
+# Gera os instaladores (Windows e Mac) em máquinas de verdade e publica a versão.
+# Dispara quando chega uma tag v* (ex.: v1.3.0). Os computadores da equipe são avisados sozinhos.
 name: Publicar versão
 on:
   push:
@@ -20,3 +20,17 @@ jobs:
       - run: npm run release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  mac:
+    needs: windows
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run release:mac
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'

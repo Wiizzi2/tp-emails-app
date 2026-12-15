@@ -1,0 +1,25 @@
+Como instalar o TP E-mails no Mac
+
+1. Descubra o chip: menu Apple > Sobre Este Mac.
+   "Chip Apple M1/M2/M3/M4" -> baixe TP-E-mails-x.x.x-arm64.dmg
+   "Processador Intel"       -> baixe TP-E-mails-x.x.x-x64.dmg
+   Link: https://github.com/Wiizzi2/tp-emails-app/releases/latest
+
+2. Abra o .dmg e arraste o TP E-mails para a pasta Aplicativos.
+
+3. Primeira vez (o Mac bloqueia porque o app não tem certificado pago da Apple):
+   - Abra o TP E-mails. Vai aparecer que a Apple não pôde verificar o app. Clique em OK/Concluído.
+   - Ajustes do Sistema > Privacidade e Segurança > role até o fim >
+     "TP E-mails foi bloqueado" > Abrir Mesmo Assim > digite a senha do Mac.
+   - Se aparecer "o app está danificado", abra o Terminal e cole:
+       xattr -dr com.apple.quarantine "/Applications/TP E-mails.app"
+     Depois abra de novo.
+   Isso só acontece na primeira vez.
+
+4. No primeiro login, o Mac pode perguntar se o TP E-mails pode usar o
+   "TP E-mails Safe Storage" do Porta-chaves. Clique em "Permitir sempre"
+   (é onde o login fica guardado com segurança).
+
+5. Atualizações: quando sair uma versão nova, o programa avisa e abre a
+   página de download. Baixe o .dmg novo e arraste para Aplicativos,
+   substituindo o antigo. O login e os dados continuam.
