@@ -1,0 +1,41 @@
+TP E-mails 1.4.0 - o que mudou
+MODELOS
+- Contrato efetivado (agora da Administração) já leva o primeiro boleto:
+  competência, valor, vencimento, linha digitável e link. É ele que abre a
+  tarefa do Acesso TP Select na Fila.
+- Envio de boleto virou só o boleto do mês (recorrência). Não abre mais tarefa.
+- Novo modelo Plano de Ação (Comercial): depois da reunião, formaliza o plano,
+  o que foi combinado, os próximos passos e os documentos. Sem apresentação e
+  sem comparativo.
+ACESSO POR ÁREA (definido pelo login)
+- Comercial: Primeiro contato, Estudo Personalizado, Plano de Ação, Pedido para
+  assinatura, Resposta e Repasse. Painel: Demandas, Envios, Clientes, Recados
+  (só leitura) e Chat.
+- Administração: Contrato efetivado, Acesso TP Select, Envio de boleto,
+  Movimentação, Reembolso, Reajuste e Resposta. Painel: Fila, Envios,
+  Clientes, Recados e Chat.
+- Demandas: o Comercial abre (com ou sem cliente) e acompanha: Aberta,
+  Em andamento, Concluída, com a resposta da ADM.
+- Chat privado entre colegas da mesma área. Só as duas pessoas leem
+  (nem gestor nem ADM).
+- Recado em pop-up obrigatório: só a Administração envia.
+SEGUNDO PLANO
+- O X da janela esconde o programa; ele fica na bandeja (perto do relógio) ou
+  no menu do topo do Mac, recebendo recados. Recado abre a janela na frente.
+  Mensagem de chat e demanda viram aviso discreto. Sair de verdade: botão
+  direito no ícone > Sair do TP E-mails.
+- Ao ligar o computador, abre escondido na bandeja.
+
+COMO PUBLICAR - nesta ordem, no mesmo dia
+1. Copie o CONTEÚDO desta pasta para a raiz do repositório (Desktop\tp-emails-app),
+   substituindo os arquivos. Confira a pasta .github. NÃO apague src\config.json.
+2. PowerShell:
+   git rm -r --cached tp-emails-app      (se der erro, ignore)
+   git add -A
+   git commit -m "TP E-mails 1.4.0"
+   git tag v1.4.0
+   git push origin main
+   git push origin v1.4.0
+3. Rode supabase\04_areas_demandas_chat.sql no SQL Editor do Supabase
+   (ou peça ao Claude). Faça isso quando a 1.4.0 for publicada: a partir daí,
+   o boleto não abre mais tarefa e só a ADM manda recado.

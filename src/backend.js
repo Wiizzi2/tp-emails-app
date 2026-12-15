@@ -85,8 +85,24 @@ function iniciarTempoReal() {
   if (!sb || canal || !eu) return;
   canal = sb.channel('tp-' + eu.id)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'recados' }, p => { if (p.new && p.new.de !== eu.id) push('recado', p.new); })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'tarefas' }, () => push('fila', null))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'tarefas' }, p => {
+      push('fila', null);
+      const t = p.new || {};
+      if (t.tipo !== 'demanda' || !eu) return;
+      if (p.eventType === 'INSERT' && t.criado_por !== eu.id && ['adm', 'select'].includes(eu.papel)) push('demanda_nova', t);
+      if (p.eventType === 'UPDATE' && t.criado_por === eu.id && ['andamento', 'feita'].includes(t.status)) push('demanda_status', t);
+    })
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mensagens' }, async p => {
+      const m = p.new; if (!m || !eu) return;
+      if (m.autor !== eu.id) m.autor_nome = await nomeDe(m.autor);
+      push('mensagem', m);
+    })
     .subscribe();
+}
+const nomes = new Map();
+async function nomeDe(id) {
+  if (nomes.has(id)) return nomes.get(id);
+  try { const r = await sb.from('perfis').select('nome').eq('id', id).single(); const n = (r.data && r.data.nome) || 'Colega'; nomes.set(id, n); return n; } catch { return 'Colega'; }
 }
 function pararTempoReal() { if (canal && sb) sb.removeChannel(canal); canal = null; }
 
@@ -110,8 +126,16 @@ const api = {
   },
   nota: (cid, texto) => ok(sb.from('eventos').insert({ cliente_id: cid, tipo: 'nota', descricao: String(texto || '').slice(0, 2000), autor: eu && eu.id })),
   envios: () => ok(sb.from('envios').select('id,modelo,assunto,created_at,cliente:clientes(id,codigo,nome),autor:perfis!envios_enviado_por_fkey(nome)').order('created_at', { ascending: false }).limit(80)),
-  fila: () => ok(sb.from('tarefas').select('id,tipo,titulo,area_resp,status,criada_em,cliente:clientes(id,codigo,nome,contato,email,cnpj,telefone,operadora,plano),origem:envios!tarefas_origem_envio_fkey(created_at,autor:perfis!envios_enviado_por_fkey(nome))').eq('status', 'pendente').order('criada_em')),
-  concluirTarefa: (id) => ok(sb.from('tarefas').update({ status: 'feita', concluida_em: new Date().toISOString(), concluida_por: eu && eu.id }).eq('id', id)),
+  fila: () => ok(sb.from('tarefas').select('id,tipo,titulo,texto,area_resp,status,criada_em,iniciada_em,cliente:clientes(id,codigo,nome,contato,email,cnpj,telefone,operadora,plano),origem:envios!tarefas_origem_envio_fkey(created_at,autor:perfis!envios_enviado_por_fkey(nome)),criador:perfis!tarefas_criado_por_fkey(nome),quem_iniciou:perfis!tarefas_iniciada_por_fkey(nome)').in('status', ['pendente', 'andamento']).order('criada_em')),
+  iniciarTarefa: (id) => ok(sb.from('tarefas').update({ status: 'andamento', iniciada_em: new Date().toISOString(), iniciada_por: eu && eu.id }).eq('id', id).eq('status', 'pendente')),
+  concluirTarefa: (id, resposta) => ok(sb.from('tarefas').update({ status: 'feita', concluida_em: new Date().toISOString(), concluida_por: eu && eu.id, ...(resposta ? { resposta: String(resposta).slice(0, 4000) } : {}) }).eq('id', id)),
+  demandas: () => ok(sb.from('tarefas').select('id,titulo,texto,resposta,status,criada_em,iniciada_em,concluida_em,cliente:clientes(id,codigo,nome),quem_iniciou:perfis!tarefas_iniciada_por_fkey(nome),quem_concluiu:perfis!tarefas_concluida_por_fkey(nome)').eq('tipo', 'demanda').eq('criado_por', eu && eu.id).order('criada_em', { ascending: false }).limit(60)),
+  abrirDemanda: (d) => ok(sb.from('tarefas').insert({ tipo: 'demanda', area_resp: 'adm', status: 'pendente', criado_por: eu && eu.id, titulo: String(d.titulo || '').trim().slice(0, 140) || 'Demanda', texto: String(d.texto || '').slice(0, 4000) || null, cliente_id: d.cliente_id || null })),
+  conversas: () => ok(sb.rpc('minhas_conversas')),
+  abrirConversa: (com) => ok(sb.rpc('abrir_conversa', { p_com: com })),
+  mensagens: (cid) => ok(sb.from('mensagens').select('id,autor,texto,criada_em,lida_em').eq('conversa_id', cid).order('id', { ascending: false }).limit(200)),
+  enviarMensagem: (cid, texto) => ok(sb.from('mensagens').insert({ conversa_id: cid, texto: String(texto || '').slice(0, 4000) })),
+  marcarLidas: (cid) => ok(sb.from('mensagens').update({ lida_em: new Date().toISOString() }).eq('conversa_id', cid).neq('autor', eu && eu.id).is('lida_em', null)),
   equipe: () => ok(sb.from('perfis').select('id,nome,membro,area,papel').eq('ativo', true).order('nome')),
   recados: () => ok(sb.from('recados').select('*, remetente:perfis!recados_de_fkey(nome,membro), destino:perfis!recados_para_fkey(nome), cliente:clientes(codigo,nome), leituras:recado_leituras(perfil_id,lido_em,leitor:perfis(nome))').order('created_at', { ascending: false }).limit(80)),
   pendentes: () => ok(sb.rpc('recados_pendentes').select('*, remetente:perfis!recados_de_fkey(nome,membro), cliente:clientes(codigo,nome)')),
