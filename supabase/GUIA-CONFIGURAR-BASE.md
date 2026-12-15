@@ -57,6 +57,7 @@ O perfil (nome, área e papel) é criado sozinho a partir da lista da equipe. Qu
   - Quem enviou vê quem leu e quando.
 
 ## Administração
+- **Base criada antes de 15/12 (versão 1.1.0):** rode `03_permissoes.sql` uma vez no SQL Editor. Ele libera as tabelas para quem está logado; sem isso o programa entra, mas não carrega nada.
 - **Entrou alguém:** adicione a pessoa em `02_equipe.sql` e rode de novo, depois crie o login.
 - **Saiu alguém:** no SQL Editor, rode
   ```sql

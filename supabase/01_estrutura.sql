@@ -394,6 +394,13 @@ create policy leituras_marcar on public.recado_leituras for insert to authentica
 grant execute on function public.registrar_envio(jsonb,text,text,jsonb) to authenticated;
 grant execute on function public.buscar_clientes(text,int) to authenticated;
 grant execute on function public.recados_pendentes() to authenticated;
+-- acesso de quem está logado (projetos novos do Supabase não liberam sozinhos)
+grant usage on schema public to authenticated;
+grant select on public.perfis, public.clientes, public.beneficiarios, public.envios,
+                public.eventos, public.tarefas, public.recados, public.recado_leituras to authenticated;
+grant update on public.clientes, public.tarefas to authenticated;
+grant insert on public.eventos, public.recados, public.recado_leituras to authenticated;
+grant usage on all sequences in schema public to authenticated;
 revoke all on public.equipe from anon, authenticated;
 
 -- avisos em tempo real (pop-up de recado e fila)

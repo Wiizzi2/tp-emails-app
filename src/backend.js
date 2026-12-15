@@ -45,6 +45,9 @@ const erro = e => ({ erro: traduz((e && (e.message || e.error_description)) || S
 function traduz(m) {
   if (/Invalid login credentials/i.test(m)) return 'E-mail ou senha incorretos.';
   if (/Email not confirmed/i.test(m)) return 'Confirme o seu e-mail antes de entrar (veja a caixa de entrada).';
+  if (/logins? (are|is) disabled|provider is disabled/i.test(m)) return 'O login por e-mail está desligado na base. Fale com o administrador do sistema.';
+  if (/rate limit|too many/i.test(m)) return 'Muitas tentativas seguidas. Espere um minuto e tente de novo.';
+  if (/permission denied/i.test(m)) return 'Sem permissão na base. Fale com o administrador do sistema.';
   if (/fetch failed|network|ENOTFOUND|ECONN/i.test(m)) return 'Sem conexão com a base. Confira a internet.';
   return m;
 }
