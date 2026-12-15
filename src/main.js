@@ -47,10 +47,17 @@ function ligarAoIniciar(on) {
   const c = readCfg(); c.startupSet = true; writeCfg(c); return !!on;
 }
 function marcarAvisos(n) {
-  avisos = Math.max(0, n | 0);
-  if (tray) tray.setToolTip(avisos ? `TP E-mails · ${avisos} ${avisos > 1 ? 'mensagens novas' : 'mensagem nova'}` : 'TP E-mails');
+  /* 1.6.0: n pode ser {total, alerta}; alerta = atrasada ou recado obrigatório (badge vermelho) */
+  const o = (n && typeof n === 'object') ? n : { total: n, alerta: 0 };
+  avisos = Math.max(0, o.total | 0); const alerta = Math.max(0, o.alerta | 0);
+  if (tray) tray.setToolTip(alerta ? `TP E-mails · ${alerta} ${alerta > 1 ? 'itens pedem atenção' : 'item pede atenção'}` : avisos ? `TP E-mails · ${avisos} ${avisos > 1 ? 'novidades' : 'novidade'}` : 'TP E-mails');
   if (MAC) app.setBadgeCount(avisos);
-  else if (win && !win.isDestroyed()) win.setOverlayIcon(avisos ? nativeImage.createFromPath(path.join(__dirname, 'badge.png')) : null, avisos ? `${avisos} novas` : '');
+  else if (win && !win.isDestroyed()) win.setOverlayIcon(avisos ? nativeImage.createFromPath(path.join(__dirname, alerta ? 'badge-red.png' : 'badge.png')) : null, alerta ? `${alerta} atrasada(s)` : avisos ? `${avisos} novas` : '');
+}
+function trazerParaFrente() {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show(); win.focus(); if (MAC && app.dock) app.dock.bounce('critical'); else win.flashFrame(true);
 }
 function notificar(titulo, corpo, evento, silenciosa) {
   if (!Notification.isSupported()) return;
@@ -127,6 +134,8 @@ ipcMain.handle('version', () => app.getVersion());
 ipcMain.handle('get-startup', () => app.getLoginItemSettings().openAtLogin);
 ipcMain.handle('set-startup', (e, on) => ligarAoIniciar(on));
 ipcMain.on('avisos', (e, n) => marcarAvisos(n));
+/* demanda passou do prazo: a página detecta e avisa uma vez por demanda */
+ipcMain.on('atrasada', (e, titulo) => { trazerParaFrente(); notificar('Demanda atrasada', titulo, 'abrir_atrasadas'); });
 
 /* base central: login, clientes, envios, fila e recados */
 function avisar(tipo, dados) {
@@ -134,13 +143,13 @@ function avisar(tipo, dados) {
   win.webContents.send('tp:evento', tipo, dados);
   if (tipo === 'recado') {
     /* recado é urgente: a janela aparece na frente, mesmo se estava escondida */
-    if (win.isMinimized()) win.restore();
-    win.show(); win.focus(); if (MAC && app.dock) app.dock.bounce('critical'); else win.flashFrame(true);
+    trazerParaFrente();
     notificar('TP E-mails · novo recado', dados && dados.texto, 'abrir_recados');
   }
   const longe = !win.isVisible() || !win.isFocused();
   if (tipo === 'mensagem' && dados && dados.autor_nome && longe) notificar('Mensagem de ' + dados.autor_nome, dados.texto, 'abrir_chat', true);
-  if (tipo === 'demanda_nova' && longe) notificar('Nova demanda do Comercial', dados && dados.titulo, 'abrir_fila');
+  if (tipo === 'demanda_nova' && dados && dados.urgencia === 'urgente') { trazerParaFrente(); notificar('Demanda urgente do Comercial', dados.titulo, 'abrir_fila'); }
+  else if (tipo === 'demanda_nova' && longe) notificar('Nova demanda do Comercial', dados && dados.titulo, 'abrir_fila', true);
   if (tipo === 'demanda_status' && longe) notificar(dados.status === 'feita' ? 'Demanda concluída pela ADM' : 'Atualização na sua demanda', dados.titulo, 'abrir_demandas', true);
   if (tipo === 'demanda_resposta' && longe) notificar('O Comercial respondeu na demanda', dados.titulo, 'abrir_fila', true);
 }

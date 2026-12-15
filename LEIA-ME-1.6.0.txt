@@ -1,0 +1,33 @@
+TP E-mails 1.6.0 - o que mudou
+- Cores "Calma neutra": fundo liso, azul só no que pede ação, sem manchas.
+  Âmbar = vence hoje. Vermelho = atrasada ou recado obrigatório. O resto, cinza.
+  Funciona no claro e no escuro (segue o Windows/Mac).
+- Ícones novos (um conjunto só, embutido no programa).
+- Toque Apple: botões respondem no clique, painéis e chat entram e saem pelo
+  mesmo caminho, chat com fundo translúcido.
+- Prazo em toda demanda. O consultor escolhe a urgência ao abrir:
+    Normal  = até o fim do próximo dia útil (18:00)
+    Hoje    = até as 17:00 (aberta depois das 16:00: 17:00 do próximo dia útil)
+    Urgente = em até 2 horas úteis
+  Horário útil: seg a sex, 9h às 18h. O TP Select ganha prazo Normal.
+- "Em aberto com você" no topo da Fila (ADM) e das Demandas (Comercial), com
+  o relógio de cada uma: "vence 17:00", "atrasada há 40 min".
+- Faixa âmbar quando algo vence hoje. Pop-up quando atrasa (uma vez por
+  demanda) e quando chega demanda Urgente para a ADM.
+- A ADM pode trocar a urgência e marcar "Aguardando operadora ou cliente":
+  o relógio pausa e não conta atraso. A resposta do consultor retoma o prazo.
+- Contador vermelho só quando há atrasada ou recado obrigatório.
+
+COMO PUBLICAR
+1. Copie o CONTEÚDO desta pasta para a raiz do repositório, substituindo.
+   NÃO apague o seu src\config.json.
+2. Rode no SQL Editor do Supabase, nesta ordem (ou peça ao Claude):
+   a) supabase\05_seguimento_chat_geral.sql  (se ainda não rodou)
+   b) supabase\06_prazos_urgencia.sql
+   Se publicar antes de rodar o 06, o programa funciona, só sem os prazos.
+3. PowerShell:
+   git add -A
+   git commit -m "TP E-mails 1.6.0"
+   git tag v1.6.0
+   git push origin main
+   git push origin v1.6.0

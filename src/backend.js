@@ -47,10 +47,21 @@ function traduz(m) {
   if (/Email not confirmed/i.test(m)) return 'Confirme o seu e-mail antes de entrar (veja a caixa de entrada).';
   if (/logins? (are|is) disabled|provider is disabled/i.test(m)) return 'O login por e-mail está desligado na base. Fale com o administrador do sistema.';
   if (/rate limit|too many/i.test(m)) return 'Muitas tentativas seguidas. Espere um minuto e tente de novo.';
+  if (/urgencia|pausada_em/.test(m) && /row-level|policy|0 rows/i.test(m)) return 'Só a Administração muda a urgência ou pausa o prazo.';
   if (/permission denied/i.test(m)) return 'Sem permissão na base. Fale com o administrador do sistema.';
   if (/fetch failed|network|ENOTFOUND|ECONN/i.test(m)) return 'Sem conexão com a base. Confira a internet.';
   return m;
 }
+// 1.6.0: campos de prazo (06). Se a base ainda não tem o 06, cai para os campos antigos sem quebrar.
+let tem06 = true;
+const PZ = ',urgencia,prazo,alerta_em,pausada_em';
+const ok6 = async (montar) => { if (tem06) { const r = await ok(montar(PZ)); if (!(r.erro && /urgencia|prazo|alerta_em|pausada_em/.test(r.erro))) return r; tem06 = false; } return ok(montar('')); };
+const muda6 = async (id, campos) => {
+  const r = await ok(sb.from('tarefas').update(campos).eq('id', id).select('id'));
+  if (r.erro) return r;
+  if (!r.dados || !r.dados.length) return { erro: 'Só a Administração muda a urgência ou pausa o prazo.' };
+  return r;
+};
 const ok = async (p) => { try { const r = await p; if (r && r.error) return erro(r.error); return { dados: r ? r.data : null }; } catch (e) { return erro(e); } };
 
 async function perfil() {
@@ -133,13 +144,21 @@ const api = {
   envios: () => ok(sb.from('envios').select('id,modelo,assunto,created_at,cliente:clientes(id,codigo,nome),autor:perfis!envios_enviado_por_fkey(nome)').order('created_at', { ascending: false }).limit(80)),
   fila: (resolvidas) => resolvidas
     ? ok(sb.from('tarefas').select('id,tipo,titulo,texto,resposta,status,criada_em,concluida_em,cliente:clientes(id,codigo,nome,contato,email,cnpj,telefone,operadora,plano),criador:perfis!tarefas_criado_por_fkey(nome),quem_concluiu:perfis!tarefas_concluida_por_fkey(nome)').eq('status', 'feita').gte('concluida_em', new Date(Date.now() - 30 * 864e5).toISOString()).order('concluida_em', { ascending: false }).limit(100))
-    : ok(sb.from('tarefas').select('id,tipo,titulo,texto,area_resp,status,criada_em,iniciada_em,atualizada_em,atualizada_por,criado_por,cliente:clientes(id,codigo,nome,contato,email,cnpj,telefone,operadora,plano),origem:envios!tarefas_origem_envio_fkey(created_at,autor:perfis!envios_enviado_por_fkey(nome)),criador:perfis!tarefas_criado_por_fkey(nome),quem_iniciou:perfis!tarefas_iniciada_por_fkey(nome)').in('status', ['pendente', 'andamento']).order('criada_em')),
+    : ok6(x => sb.from('tarefas').select('id,tipo,titulo,texto,area_resp,status,criada_em,iniciada_em,atualizada_em,atualizada_por,criado_por' + x + ',cliente:clientes(id,codigo,nome,contato,email,cnpj,telefone,operadora,plano),origem:envios!tarefas_origem_envio_fkey(created_at,autor:perfis!envios_enviado_por_fkey(nome)),criador:perfis!tarefas_criado_por_fkey(nome),quem_iniciou:perfis!tarefas_iniciada_por_fkey(nome)').in('status', ['pendente', 'andamento']).order('criada_em')),
   iniciarTarefa: (id) => ok(sb.from('tarefas').update({ status: 'andamento', iniciada_em: new Date().toISOString(), iniciada_por: eu && eu.id }).eq('id', id).eq('status', 'pendente')),
   concluirTarefa: (id, resposta) => ok(sb.from('tarefas').update({ status: 'feita', concluida_em: new Date().toISOString(), concluida_por: eu && eu.id, ...(resposta ? { resposta: String(resposta).slice(0, 4000) } : {}) }).eq('id', id)),
   notas: (tid) => ok(sb.from('demanda_notas').select('id,texto,criada_em,autor,quem:perfis!demanda_notas_autor_fkey(nome,membro)').eq('tarefa_id', tid).order('id')),
   addNota: (tid, texto) => ok(sb.from('demanda_notas').insert({ tarefa_id: tid, texto: String(texto || '').slice(0, 4000) })),
-  demandas: () => ok(sb.from('tarefas').select('id,titulo,texto,resposta,status,criada_em,iniciada_em,concluida_em,atualizada_em,atualizada_por,cliente:clientes(id,codigo,nome),quem_iniciou:perfis!tarefas_iniciada_por_fkey(nome),quem_concluiu:perfis!tarefas_concluida_por_fkey(nome)').eq('tipo', 'demanda').eq('criado_por', eu && eu.id).order('criada_em', { ascending: false }).limit(60)),
-  abrirDemanda: (d) => ok(sb.from('tarefas').insert({ tipo: 'demanda', area_resp: 'adm', status: 'pendente', criado_por: eu && eu.id, titulo: String(d.titulo || '').trim().slice(0, 140) || 'Demanda', texto: String(d.texto || '').slice(0, 4000) || null, cliente_id: d.cliente_id || null })),
+  demandas: () => ok6(x => sb.from('tarefas').select('id,titulo,texto,resposta,status,criada_em,iniciada_em,concluida_em,atualizada_em,atualizada_por' + x + ',cliente:clientes(id,codigo,nome),quem_iniciou:perfis!tarefas_iniciada_por_fkey(nome),quem_concluiu:perfis!tarefas_concluida_por_fkey(nome)').eq('tipo', 'demanda').eq('criado_por', eu && eu.id).order('criada_em', { ascending: false }).limit(60)),
+  abrirDemanda: (d) => {
+    const linha = { tipo: 'demanda', area_resp: 'adm', status: 'pendente', criado_por: eu && eu.id, titulo: String(d.titulo || '').trim().slice(0, 140) || 'Demanda', texto: String(d.texto || '').slice(0, 4000) || null, cliente_id: d.cliente_id || null };
+    const urg = ['normal', 'hoje', 'urgente'].includes(d.urgencia) ? d.urgencia : 'normal';
+    return ok6(x => sb.from('tarefas').insert(x ? Object.assign({ urgencia: urg }, linha) : linha));
+  },
+  // só a ADM (a base recusa para o consultor)
+  mudarUrgencia: (id, urg) => muda6(id, { urgencia: ['normal', 'hoje', 'urgente'].includes(urg) ? urg : 'normal' }),
+  pausarDemanda: (id) => muda6(id, { pausada_em: new Date().toISOString() }),
+  retomarDemanda: (id) => muda6(id, { pausada_em: null }),
   conversas: () => ok(sb.rpc('minhas_conversas')),
   abrirConversa: (com) => ok(sb.rpc('abrir_conversa', { p_com: com })),
   mensagens: (cid) => ok(sb.from('mensagens').select('id,autor,texto,criada_em,lida_em').eq('conversa_id', cid).order('id', { ascending: false }).limit(200)),
