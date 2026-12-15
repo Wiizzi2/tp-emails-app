@@ -13,7 +13,7 @@ Até a base ser configurada, o programa continua funcionando como antes (sem log
 
 ## 2. Criar as tabelas
 1. Menu lateral › **SQL Editor** › **New query**.
-2. Abra `01_estrutura.sql`, copie tudo, cole e clique em **Run**. Deve aparecer "Success". Depois faça o mesmo com `04_areas_demandas_chat.sql`.
+2. Abra `01_estrutura.sql`, copie tudo, cole e clique em **Run**. Deve aparecer "Success". Depois faça o mesmo com `04_areas_demandas_chat.sql` e `05_seguimento_chat_geral.sql`.
 3. Abra `02_equipe.sql` e troque cada `@seu-dominio.com.br` pelo e-mail real de cada pessoa. Confira o papel de cada uma:
    - `consultor` vê só os próprios clientes;
    - `adm`, `select` e `gestor` veem tudo.
@@ -57,6 +57,7 @@ O perfil (nome, área e papel) é criado sozinho a partir da lista da equipe. Qu
   - Quem enviou vê quem leu e quando.
 
 ## Administração
+- **Programa 1.5.0 (seguimento de demandas, chat entre todos, recado dos gestores):** rode `05_seguimento_chat_geral.sql` uma vez.
 - **Programa 1.4.0 (demandas, chat e Contrato efetivado com boleto):** rode `04_areas_demandas_chat.sql` uma vez, no mesmo dia em que publicar a 1.4.0.
 - **Base criada antes de 15/12 (versão 1.1.0):** rode `03_permissoes.sql` uma vez no SQL Editor. Ele libera as tabelas para quem está logado; sem isso o programa entra, mas não carrega nada.
 - **Entrou alguém:** adicione a pessoa em `02_equipe.sql` e rode de novo, depois crie o login.

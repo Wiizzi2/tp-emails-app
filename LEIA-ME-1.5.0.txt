@@ -1,0 +1,30 @@
+TP E-mails 1.5.0 - o que mudou
+- Cada cliente tem a sua abinha no Controle (até 4 abertas). Nela:
+  jornada em 7 etapas (Contato, Estudo, Plano de Ação, Implantação, Contrato,
+  TP Select, Dia a dia), o próximo passo com o botão do modelo certo, o que
+  está em aberto, o fluxo de envios agrupado por etapa, vidas, notas e
+  histórico. Na etapa 1 do e-mail, "Ver a jornada" abre a abinha do cliente.
+- A aba Envios saiu: o fluxo de envios agora fica dentro de cada cliente.
+- Fila da ADM com "Abertas | Resolvidas" (últimos 30 dias, com a resposta e
+  o seguimento).
+- Demandas com seguimento: a ADM pode "Dar seguimento" (a demanda continua
+  aberta e o consultor é avisado) ou "Concluir". O consultor responde na
+  própria demanda.
+- O consultor só recebe aviso quando há novidade na demanda dele (não fica
+  contando as que estão só abertas).
+- Chat na aba do canto inferior da tela, todos com todos (Administração e
+  Comercial), com busca, recentes e não lidas.
+- Recado em pop-up: ADM, TP Select e gestores (Eric e Sofia).
+
+COMO PUBLICAR
+1. Copie o CONTEÚDO desta pasta para a raiz do repositório, substituindo.
+   NÃO apague o seu src\config.json.
+2. PowerShell:
+   git add -A
+   git commit -m "TP E-mails 1.5.0"
+   git tag v1.5.0
+   git push origin main
+   git push origin v1.5.0
+3. Rode supabase\05_seguimento_chat_geral.sql no SQL Editor (ou peça ao Claude).
+   Ele também acerta a Laura: fica só posvendas@, e o que estava no
+   posvenda@ passa para ela.
