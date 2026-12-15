@@ -1,14 +1,17 @@
-TP E-mails 1.0.1 · Repasse de implantação
+TP E-mails 1.0.2 · Laura (ADM, com foto) e IOF na implantação
 
 1. Copie estes arquivos por cima da pasta do repositório tp-emails-app
    (substitua src/app/index.html, package.json e package-lock.json).
 2. No terminal, dentro da pasta tp-emails-app:
 
    git add -A
-   git commit -m "TP E-mails 1.0.1 - Repasse de implantação"
-   git tag v1.0.1
+   git commit -m "TP E-mails 1.0.2 - Laura e IOF"
+   git tag v1.0.2
    git push origin main --tags
 
-3. Em uns 5 minutos a versão 1.0.1 aparece em Releases.
-   Os PCs com o programa baixam sozinhos (ao abrir ou a cada 2 horas)
-   e perguntam "Reiniciar agora?".
+3. Em uns 5 minutos a versão 1.0.2 aparece em Releases e os PCs
+   atualizam sozinhos (ao abrir ou a cada 2 horas).
+
+Limpeza (uma vez): apague a tag digitada errado na 1.0.1:
+   git tag -d v1.0.1TP
+   git push origin :refs/tags/v1.0.1TP
