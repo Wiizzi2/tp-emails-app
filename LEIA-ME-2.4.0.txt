@@ -1,0 +1,24 @@
+ECOSSISTEMA TP 2.4.0
+
+ANTES DE PUBLICAR: rode supabase/09_clientes_documentos_adm.sql no Supabase (SQL Editor).
+Quem ainda estiver na 2.3 continua trabalhando normalmente.
+
+RD
+- Enviar e-mail não muda mais a etapa. Depois de copiar, quem quiser clica em "Levar para...".
+- Para mudar de etapa: clique na trilha do cartão preto, arraste o cartão em Clientes ou use o botão do cartão. Pular etapa continua pedindo motivo.
+- A cumprir: só quem pede uma ação agora (atrasados, hoje, sem consultor, novos, falta assinar, parados há 7 dias ou mais).
+- Novos clientes: todo cadastro começa aqui.
+- Clientes: todos os cartões em miniatura (Em venda, Clientes TP, Declinados).
+- Retorno é opcional: marcar, dar como feito, remarcar ou tirar.
+- Documentos em cada cliente: arraste ou escolha o arquivo (PDF, imagem, Word, Excel, ZIP, até 20 MB). Só quem vê o cliente vê os documentos.
+- Uma cor por etapa e cores de alerta.
+
+ADMINISTRAÇÃO (ADM, TP Select e Master)
+- Próximo pedido em destaque, contagem por situação, começar, concluir com resposta, pausar e mudar a urgência.
+- Consultas, histórico de 30 dias e ajustes de prazos e feriados.
+
+E-MAILS
+- Todos têm acesso a todos os modelos, separados em Comercial e Administração.
+- Quem ainda não tem assinatura no programa (foto, cargo e WhatsApp) vê os modelos, mas não copia.
+
+Para publicar: GitHub, Actions, Publicar versão, Run workflow (main).

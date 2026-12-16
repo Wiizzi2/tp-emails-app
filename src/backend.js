@@ -4,6 +4,7 @@
 const { app, safeStorage } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 let sb = null, push = () => {}, canal = null, canalRd = null, eu = null;
 
@@ -124,7 +125,7 @@ function iniciarTempoReal() {
       const chave = t.cliente_id + t.dist_em;
       if (t.dist_para === eu.id && t.dist_por !== eu.id && agora(t.dist_em) && !avisados.has(chave)) { avisados.add(chave); push('rd_recebi', { cliente_id: t.cliente_id }); }
       const ch2 = t.cliente_id + 'd' + t.mudou_em;
-      if (t.etapa === 'distribuir' && t.mudou_por !== eu.id && agora(t.mudou_em) && (eu.papel === 'gestor' || eu.master) && !avisados.has(ch2)) { avisados.add(ch2); push('rd_distribuir', { cliente_id: t.cliente_id }); }
+      if ((t.etapa === 'distribuir' || (p.eventType === 'INSERT' && t.etapa === 'novo' && !t.recebido_em)) && t.mudou_por !== eu.id && agora(t.mudou_em) && (eu.papel === 'gestor' || eu.master) && !avisados.has(ch2)) { avisados.add(ch2); push('rd_distribuir', { cliente_id: t.cliente_id }); }
     })
     .subscribe();
 }
@@ -137,11 +138,12 @@ async function nomeDe(id) {
 function pararTempoReal() { if (canal && sb) sb.removeChannel(canal); if (canalRd && sb) sb.removeChannel(canalRd); canal = canalRd = null; }
 
 /* ---------- RD ---------- */
-const semRd = e => /rd_[a-z]+/.test(e || '') && /schema cache|does not exist|could not find/i.test(e);
+const semRd = e => /rd_[a-z]+|documentos|ajustes/.test(e || '') && /schema cache|does not exist|could not find/i.test(e);
 const rpc = async (fn, args) => { const r = await ok(sb.rpc(fn, args)); return semRd(r.erro) ? { erro: 'A base ainda não tem o RD.', sem_rd: true } : r; };
-const CARTAO = 'cliente_id,etapa,ordem_max,retorno_em,motivo,dados,feitos,pulos,sdr_id,entrou_em,recebido_em,fechado_em,mudou_em,cliente:clientes!inner(id,codigo,nome,contato,cnpj,email,telefone,consultor:perfis!clientes_consultor_id_fkey(id,nome,membro))';
+const CARTAO = 'cliente_id,etapa,ordem_max,retorno_em,motivo,dados,feitos,pulos,sdr_id,entrou_em,recebido_em,fechado_em,mudou_em,etapa_em,cliente:clientes!inner(id,codigo,nome,contato,cnpj,email,telefone,operadora,plano,docs:documentos(count),consultor:perfis!clientes_consultor_id_fkey(id,nome,membro))';
 /* até a 2.0 os modelos vinham com valores de exemplo: e-mails de antes disso não servem de memória */
 const LIMPOS = '2026-12-16T03:00:00Z';
+const DOC = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', heic: 'image/heic', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', csv: 'text/csv', txt: 'text/plain', zip: 'application/zip', rar: 'application/vnd.rar', odt: 'application/vnd.oasis.opendocument.text', ods: 'application/vnd.oasis.opendocument.spreadsheet' };
 const rd = {
   rdLista: async () => {
     const d = new Date(), desde = new Date(d.getFullYear(), d.getMonth() - 11, 1).toISOString(), tudo = [];
@@ -149,6 +151,15 @@ const rd = {
       const r = await ok(sb.from('rd_cartoes').select(CARTAO).or('fechado_em.is.null,fechado_em.gte.' + desde).order('cliente_id').range(i * 1000, i * 1000 + 999));
       if (r.erro) return semRd(r.erro) ? { erro: 'A base ainda não tem o RD.', sem_rd: true } : r;
       tudo.push(...r.dados); if (r.dados.length < 1000) break;
+    }
+    return { dados: tudo };
+  },
+  /* quem já é cliente e não passou pelo RD: entra só no espaço Clientes */
+  clientesLista: async () => {
+    const tudo = [];
+    for (let i = 0; i < 20; i++) {
+      const r = await ok(sb.from('clientes').select('id,codigo,nome,contato,cnpj,email,telefone,operadora,plano,etapa,docs:documentos(count),consultor:perfis!clientes_consultor_id_fkey(id,nome,membro)').order('id').range(i * 1000, i * 1000 + 999));
+      if (r.erro) return r; tudo.push(...r.dados); if (r.dados.length < 1000) break;
     }
     return { dados: tudo };
   },
@@ -171,6 +182,8 @@ const rd = {
     return { dados: { cartao: { ...(c.dados || { cliente_id: id, etapa: null, dados: {}, feitos: {}, pulos: {} }), cliente: k.dados }, ultimos } };
   },
   rdPular: (id, ate, motivo, detalhe) => rpc('rd_pular', { p_cliente: id, p_ate: ate, p_motivo: motivo, p_detalhe: detalhe || null }),
+  rdEtapa: (id, etapa, motivo, detalhe) => rpc('rd_etapa', { p_cliente: id, p_etapa: etapa, p_motivo: motivo || null, p_detalhe: detalhe || null }),
+  rdRetorno: (id, quando, texto, tipo) => rpc('rd_retorno', { p_cliente: id, p_quando: quando || null, p_texto: texto || null, p_tipo: tipo || 'nota' }),
   rdCadastrar: (p) => rpc('rd_cadastrar', { p }),
   rdMover: (id, m) => rpc('rd_mover', { p_cliente: id, p_etapa: m.etapa || null, p_retorno: m.retorno || null, p_texto: m.texto || null, p_tipo: m.tipo || 'nota' }),
   rdDistribuir: (id, quem) => rpc('rd_distribuir', { p_cliente: id, p_consultor: quem }),
@@ -178,7 +191,35 @@ const rd = {
   rdReabrir: (id) => rpc('rd_reabrir', { p_cliente: id }),
   rdGanhar: (id) => rpc('rd_ganhar', { p_cliente: id }),
   rdSalvar: (id, p) => rpc('rd_salvar', { p_cliente: id, p }),
-  rdExcluir: (id) => rpc('rd_excluir', { p_cliente: id }),
+  rdExcluir: async (id) => {
+    const d = await ok(sb.from('documentos').select('caminho').eq('cliente_id', id)), r = await rpc('rd_excluir', { p_cliente: id });
+    if (!r.erro && d.dados && d.dados.length) await ok(sb.storage.from('documentos').remove(d.dados.map(x => x.caminho)));
+    return r;
+  },
+  docLista: (id) => ok(sb.from('documentos').select('id,nome,tipo,tamanho,caminho,criado_em,enviado_por,quem:perfis!documentos_enviado_por_fkey(nome)').eq('cliente_id', id).order('criado_em', { ascending: false })),
+  docEnviar: async (id, nome, bytes) => {
+    nome = String(nome || '').replace(/[\u0000-\u001f\\/]/g, ' ').trim().slice(-200); const ext = (/\.([a-z0-9]{1,5})$/i.exec(nome) || ['', ''])[1].toLowerCase(), tipo = DOC[ext], b = Buffer.from(bytes || []);
+    if (!/^[0-9a-f-]{36}$/i.test(id || '')) return { erro: 'Cliente inválido.' };
+    if (!tipo) return { erro: 'Este tipo de arquivo não entra. Use PDF, imagem, Word, Excel ou ZIP.' };
+    if (!b.length) return { erro: 'O arquivo está vazio.' }; if (b.length > 20971520) return { erro: 'O arquivo passa de 20 MB.' };
+    const caminho = id + '/' + crypto.randomUUID() + '.' + ext, u = await ok(sb.storage.from('documentos').upload(caminho, b, { contentType: tipo, upsert: false }));
+    if (u.erro) return /bucket not found/i.test(u.erro) ? { erro: 'A pasta de documentos ainda não existe na base.' } : u;
+    const r = await ok(sb.from('documentos').insert({ cliente_id: id, nome, tipo, tamanho: b.length, caminho }));
+    if (r.erro) await ok(sb.storage.from('documentos').remove([caminho]));
+    return r;
+  },
+  /* link que vale 1 minuto, só para abrir */
+  docLink: async (did) => {
+    const d = await ok(sb.from('documentos').select('nome,tipo,caminho').eq('id', did).maybeSingle()); if (d.erro || !d.dados) return { erro: d.erro || 'Documento não encontrado.' };
+    const ver = /^(application\/pdf|image\/(png|jpeg|webp))$/.test(d.dados.tipo || ''), r = await ok(sb.storage.from('documentos').createSignedUrl(d.dados.caminho, 60, ver ? {} : { download: d.dados.nome }));
+    return r.erro ? r : { dados: r.dados.signedUrl };
+  },
+  docApagar: async (did) => {
+    const d = await ok(sb.from('documentos').delete().eq('id', did).select('caminho')); if (d.erro) return d; if (!d.dados.length) return { erro: 'Só quem enviou, a ADM ou o gestor apagam.' };
+    await ok(sb.storage.from('documentos').remove(d.dados.map(x => x.caminho))); return { dados: true };
+  },
+  ajustes: () => ok(sb.from('ajustes').select('urgente_horas,hoje_ate,normal_dias,feriados,mudou_em,quem:perfis(nome)').maybeSingle()),
+  ajustesSalvar: (a) => rpc('ajustes_salvar', { p_urgente: a.urgente_horas | 0, p_hoje: a.hoje_ate, p_normal: a.normal_dias | 0, p_feriados: a.feriados || [] }),
   rdEquipe: () => rpc('rd_equipe'),
   rdEquipeSalvar: (p) => rpc('rd_equipe_salvar', { p })
 };

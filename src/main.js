@@ -26,6 +26,7 @@ function mostrar(evento) {
   if (win.isMinimized()) win.restore();
   win.show(); win.focus();
   if (evento === 'abrir_rd') irPara('rd');
+  else if (evento === 'abrir_fila') irPara('adm');
   else if (evento) { irPara('email'); if (mail) mail.webContents.send('tp:evento', evento, null); }
 }
 function arrumar() {
@@ -172,7 +173,7 @@ ipcMain.handle('get-startup', () => app.getLoginItemSettings().openAtLogin);
 ipcMain.handle('set-startup', (e, on) => ligarAoIniciar(on));
 ipcMain.on('avisos', (e, n) => { marcarAvisos(n); if (win && !win.isDestroyed()) win.webContents.send('tp:evento', 'avisos', n && typeof n === 'object' ? n : { total: n | 0, alerta: 0 }); });
 /* demanda passou do prazo: a página detecta e avisa uma vez por demanda */
-ipcMain.on('atrasada', (e, titulo) => { trazerParaFrente(); irPara('email'); notificar('Demanda atrasada', titulo, 'abrir_atrasadas'); });
+ipcMain.on('atrasada', async (e, titulo) => { const s = await base.api.sessao().catch(() => null), adm = !!(s && s.perfil && (s.perfil.master || ['adm', 'select'].includes(s.perfil.papel))); trazerParaFrente(); irPara(adm ? 'adm' : 'email'); notificar('Pedido atrasado', titulo, adm ? 'abrir_fila' : 'abrir_atrasadas'); })
 
 /* ---------- RD e E-mails conversando ---------- */
 /* recado obrigatório não lido: volta para ele */
@@ -182,9 +183,17 @@ async function sair(t) {
   return true;
 }
 const ID = /^[0-9a-f-]{36}$/i;
-ipcMain.handle('eco:ir', (e, t) => ['inicio', 'rd', 'email'].includes(t) ? sair(t) : false);
+ipcMain.handle('eco:ir', (e, t) => ['inicio', 'rd', 'adm', 'email'].includes(t) ? sair(t) : false);
 /* do E-mails para o RD: no cartão do cliente ou no cadastro */
 ipcMain.handle('eco:rd', async (e, id) => { const r = await sair('rd'); if (r === true && (id === 'novo' || ID.test(id || ''))) win.webContents.send('tp:evento', 'abrir_cartao', { id }); return r; });
+/* documento: abre no navegador por um link que vale 1 minuto */
+ipcMain.handle('eco:doc', async (e, id) => {
+  if (!base.ativo() || !ID.test(id || '')) return { erro: 'Documento não encontrado.' };
+  const r = await base.api.docLink(id); if (r.erro) return r;
+  if (!/^https:\/\/[a-z0-9]+\.supabase\.co\/storage\//.test(r.dados || '')) return { erro: 'Link inválido.' };
+  shell.openExternal(r.dados); return { dados: true };
+});
+ipcMain.handle('eco:zap', (e, t) => { let n = String(t || '').replace(/\D/g, '').replace(/^0+/, ''); if (n.length < 10 || n.length > 13) return false; if (n.length < 12) n = '55' + n; shell.openExternal('https://wa.me/' + n); return true; });
 ipcMain.handle('eco:preparar', () => { criarMail(); return true; });
 ipcMain.on('eco:aviso', (e, t, c) => notificar(String(t || '').slice(0, 80), c, 'abrir_rd', true));
 /* do RD para o E-mails: a própria tela busca o cartão e preenche (src/app/ponte.js) */
@@ -213,12 +222,13 @@ function avisar(tipo, dados) {
   }
   const longe = !win.isVisible() || !win.isFocused();
   if (tipo === 'mensagem' && dados && dados.autor_nome && longe) notificar('Mensagem de ' + dados.autor_nome, dados.texto, 'abrir_chat', true);
-  if (tipo === 'demanda_nova' && dados && dados.urgencia === 'urgente') { trazerParaFrente(); irPara('email'); notificar('Demanda urgente do Comercial', dados.titulo, 'abrir_fila'); }
+  if (tipo === 'demanda_nova' && dados && dados.urgencia === 'urgente') { trazerParaFrente(); irPara('adm'); notificar('Pedido urgente do Comercial', dados.titulo, 'abrir_fila'); }
   else if (tipo === 'demanda_nova' && longe) notificar('Nova demanda do Comercial', dados && dados.titulo, 'abrir_fila', true);
   if (tipo === 'demanda_status' && longe) notificar(dados.status === 'feita' ? 'Demanda concluída pela ADM' : 'Atualização na sua demanda', dados.titulo, 'abrir_demandas', true);
   if (tipo === 'demanda_resposta' && longe) notificar('O Comercial respondeu na demanda', dados.titulo, 'abrir_fila', true);
 }
 for (const [nome, fn] of Object.entries(base.api)) {
+  if (nome === 'docLink') continue;
   ipcMain.handle('sys:' + nome, async (e, ...a) => { if (!base.ativo() && nome !== 'sessao') return { erro: 'Base não configurada.' }; try {
     const r = await fn(...a);
     if (nome === 'registrarEnvio' && r && r.dados && r.dados.cliente && win && !win.isDestroyed()) { const d = { cliente_id: r.dados.cliente.id, modelo: a[1] }; win.webContents.send('tp:evento', 'envio', d); if (mail) mail.webContents.send('tp:evento', 'rd_envio', d); }
