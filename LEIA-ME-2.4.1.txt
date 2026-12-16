@@ -1,0 +1,5 @@
+ECOSSISTEMA TP 2.4.1
+
+Não precisa rodar nada no Supabase.
+
+- WhatsApp da Thaisa (TP Select) corrigido para (11) 91371-1692, na assinatura dela e nos e-mails que indicam o TP Select.
