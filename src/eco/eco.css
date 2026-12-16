@@ -228,3 +228,5 @@ table{width:100%;border-collapse:separate;border-spacing:0}th,td{text-align:left
 .mini.solte-ja,.lin.solte-ja{box-shadow:0 0 0 3px #7CC8FF!important}
 @media(prefers-reduced-motion:reduce){.docs .tr.indo svg{animation:none}}
 #fPassa .dois{gap:12px}.passa header h2{font-size:19px}
+/* 2.6.1: a trilha do Início ocupa o cartão inteiro também no programa */
+.prog .rio{width:100%;justify-self:stretch;align-self:auto}.av button{flex:none}

@@ -5,6 +5,7 @@ const fs = require('fs');
 const { autoUpdater } = require('electron-updater');
 const base = require('./backend');
 const arquivos = require('./arquivos');
+const estouros = require('./estouros');
 
 /* o programa mudou de nome, mas a pasta de dados é a mesma: login e preferências continuam */
 app.setPath('userData', path.join(app.getPath('appData'), 'TP E-mails'));
@@ -95,9 +96,9 @@ function trazerParaFrente() {
   if (win.isMinimized()) win.restore();
   win.show(); win.focus(); if (MAC && app.dock) app.dock.bounce('critical'); else win.flashFrame(true);
 }
-function notificar(titulo, corpo, evento, silenciosa) {
+function notificar(titulo, corpo, evento, silenciosa, fica) {
   if (!Notification.isSupported()) return;
-  const n = new Notification({ title: titulo, body: String(corpo || '').slice(0, 160), icon: path.join(__dirname, 'icon.png'), silent: !!silenciosa });
+  const n = new Notification({ title: titulo, body: String(corpo || '').slice(0, 160), icon: path.join(__dirname, 'icon.png'), silent: !!silenciosa, ...(fica ? { timeoutType: 'never' } : {}) });
   n.on('click', () => mostrar(evento));
   n.show();
 }
@@ -270,6 +271,18 @@ for (const [nome, fn] of Object.entries(base.api)) {
   } catch (x) { return { erro: String((x && x.message) || x) }; } });
 }
 
+/* de minuto em minuto: pedido da ADM com mais de 1 hora de atraso avisa o Tom, uma vez por pedido */
+let conferindo = false;
+async function conferirEstouros() {
+  if (conferindo || !base.ativo()) return; conferindo = true;
+  try {
+    const eu = base.quem(); if (!eu || !eu.ativo || !estouros.RECEBE.includes(eu.membro)) return;
+    const r = await base.api.fila(); if (!r || r.erro || !r.dados) return;
+    const c = readCfg(), x = estouros.conferir(r.dados, c.estouros); if (JSON.stringify(x.vistos) !== JSON.stringify(c.estouros || {})) { const c2 = readCfg(); c2.estouros = x.vistos; writeCfg(c2); }
+    if (x.aviso) { notificar(x.aviso.titulo, x.aviso.texto, 'abrir_fila', false, true); if (win && !win.isDestroyed()) { if (!win.isFocused()) win.flashFrame(true); win.webContents.send('tp:evento', 'estouro', x.aviso); } }
+  } catch {} finally { conferindo = false; }
+}
+
 /* atualização automática: baixa em segundo plano e instala ao fechar (ou na hora, se a pessoa quiser) */
 function setupUpdates() {
   if (!app.isPackaged) return;
@@ -311,6 +324,7 @@ app.whenReady().then(() => {
   if (MAC) app.setAboutPanelOptions({ applicationName: 'Ecossistema TP', applicationVersion: app.getVersion(), copyright: '© TP Consultoria em Gestão de Benefícios' });
   base.iniciar(avisar);
   createWindow(); criarBandeja(); setupUpdates();
+  setTimeout(conferirEstouros, 15000); setInterval(conferirEstouros, 60000);
   win.on('focus', () => win.flashFrame(false));
 });
 app.on('window-all-closed', () => { if (saindo) app.quit(); });

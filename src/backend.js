@@ -288,4 +288,4 @@ const api = {
   marcarLido: (id) => ok(sb.from('recado_leituras').upsert({ recado_id: id, perfil_id: eu && eu.id }, { onConflict: 'recado_id,perfil_id', ignoreDuplicates: true }))
 };
 
-module.exports = { iniciar, api, ativo: () => !!sb };
+module.exports = { quem: () => eu, iniciar, api, ativo: () => !!sb };
