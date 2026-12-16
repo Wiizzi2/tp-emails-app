@@ -139,7 +139,9 @@ function pararTempoReal() { if (canal && sb) sb.removeChannel(canal); if (canalR
 /* ---------- RD ---------- */
 const semRd = e => /rd_[a-z]+/.test(e || '') && /schema cache|does not exist|could not find/i.test(e);
 const rpc = async (fn, args) => { const r = await ok(sb.rpc(fn, args)); return semRd(r.erro) ? { erro: 'A base ainda não tem o RD.', sem_rd: true } : r; };
-const CARTAO = 'cliente_id,etapa,ordem_max,retorno_em,motivo,dados,sdr_id,entrou_em,recebido_em,fechado_em,mudou_em,cliente:clientes!inner(id,codigo,nome,contato,cnpj,email,telefone,consultor:perfis!clientes_consultor_id_fkey(id,nome,membro))';
+const CARTAO = 'cliente_id,etapa,ordem_max,retorno_em,motivo,dados,feitos,pulos,sdr_id,entrou_em,recebido_em,fechado_em,mudou_em,cliente:clientes!inner(id,codigo,nome,contato,cnpj,email,telefone,consultor:perfis!clientes_consultor_id_fkey(id,nome,membro))';
+/* até a 2.0 os modelos vinham com valores de exemplo: e-mails de antes disso não servem de memória */
+const LIMPOS = '2026-12-16T03:00:00Z';
 const rd = {
   rdLista: async () => {
     const d = new Date(), desde = new Date(d.getFullYear(), d.getMonth() - 11, 1).toISOString(), tudo = [];
@@ -151,6 +153,17 @@ const rd = {
     return { dados: tudo };
   },
   rdEventos: (id) => ok(sb.from('eventos').select('id,tipo,descricao,created_at,dados,autor:perfis(nome,membro)').eq('cliente_id', id).order('id', { ascending: false }).limit(60)),
+  /* tudo o que o E-mails precisa de um cliente: o cartão (ou só o cliente, se ele já está no dia a dia) e o último envio de cada modelo */
+  rdAbrir: async (id) => {
+    const [c, e] = await Promise.all([ok(sb.from('rd_cartoes').select(CARTAO).eq('cliente_id', id).maybeSingle()), ok(sb.from('envios').select('modelo,dados').eq('cliente_id', id).gte('created_at', LIMPOS).order('created_at', { ascending: false }).limit(40))]);
+    if (c.erro) return semRd(c.erro) ? { erro: 'A base ainda não foi atualizada para esta versão.', sem_rd: true } : c;
+    if (e.erro) return e;
+    const k = await ok(sb.from('clientes').select('id,codigo,nome,contato,cnpj,email,telefone,operadora,plano,consultor:perfis!clientes_consultor_id_fkey(id,nome,membro)').eq('id', id).maybeSingle());
+    if (k.erro || !k.dados) return { erro: k.erro || 'Cliente não encontrado.' };
+    const ultimos = {}; for (const x of e.dados || []) if (!ultimos[x.modelo]) ultimos[x.modelo] = x.dados || {};
+    return { dados: { cartao: { ...(c.dados || { cliente_id: id, etapa: null, dados: {}, feitos: {}, pulos: {} }), cliente: k.dados }, ultimos } };
+  },
+  rdPular: (id, ate, motivo, detalhe) => rpc('rd_pular', { p_cliente: id, p_ate: ate, p_motivo: motivo, p_detalhe: detalhe || null }),
   rdCadastrar: (p) => rpc('rd_cadastrar', { p }),
   rdMover: (id, m) => rpc('rd_mover', { p_cliente: id, p_etapa: m.etapa || null, p_retorno: m.retorno || null, p_texto: m.texto || null, p_tipo: m.tipo || 'nota' }),
   rdDistribuir: (id, quem) => rpc('rd_distribuir', { p_cliente: id, p_consultor: quem }),

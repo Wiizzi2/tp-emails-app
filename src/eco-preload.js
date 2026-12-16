@@ -2,7 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 /* tela do Ecossistema: só funções; nada de chave ou sessão chega à página */
 const sys = {};
-for (const n of ['sessao','entrar','sair','esqueci','trocarSenha','pendentes','equipe','nota','rdLista','rdEventos','rdCadastrar','rdMover','rdDistribuir','rdDeclinar','rdReabrir','rdGanhar','rdSalvar','rdExcluir','rdEquipe','rdEquipeSalvar'])
+for (const n of ['sessao','entrar','sair','esqueci','trocarSenha','pendentes','equipe','nota','rdLista','rdEventos','rdCadastrar','rdMover','rdDistribuir','rdDeclinar','rdReabrir','rdGanhar','rdPular','rdSalvar','rdExcluir','rdEquipe','rdEquipeSalvar'])
   sys[n] = (...a) => ipcRenderer.invoke('sys:' + n, ...a);
 contextBridge.exposeInMainWorld('tpSys', sys);
 contextBridge.exposeInMainWorld('tpEco', {

@@ -11,8 +11,8 @@ if (!app.requestSingleInstanceLock()) { app.quit(); }
 app.setAppUserModelId('br.com.tpconsultoria.emails');
 
 /* duas telas na mesma janela: a do Ecossistema (menu, painel e RD) e a do E-mails, ao lado do menu */
-let win = null, mail = null, tela = 'inicio', faixa = false;
-const MENU = 92, FAIXA = 60;
+let win = null, mail = null, tela = 'inicio';
+const MENU = 92;
 const cfgFile = () => path.join(app.getPath('userData'), 'config.json');
 const readCfg = () => { try { return JSON.parse(fs.readFileSync(cfgFile(), 'utf8')); } catch { return {}; } };
 const writeCfg = c => { try { fs.writeFileSync(cfgFile(), JSON.stringify(c)); } catch {} };
@@ -30,21 +30,21 @@ function mostrar(evento) {
 }
 function arrumar() {
   if (!win || win.isDestroyed() || !mail) return;
-  const [w, h] = win.getContentSize(), topo = faixa ? FAIXA : 0;
-  mail.setBounds({ x: MENU, y: topo, width: Math.max(0, w - MENU), height: Math.max(0, h - topo) });
+  const [w, h] = win.getContentSize();
+  mail.setBounds({ x: MENU, y: 0, width: Math.max(0, w - MENU), height: h });
   mail.setVisible(tela === 'email');
 }
-function irPara(t, comFaixa) {
-  tela = t; faixa = t === 'email' && !!comFaixa;
+function irPara(t) {
+  tela = t;
   if (t === 'email') criarMail();
   arrumar();
-  if (win && !win.isDestroyed()) win.webContents.send('tp:evento', 'tela', { tela: t, faixa });
+  if (win && !win.isDestroyed()) win.webContents.send('tp:evento', 'tela', { tela: t });
   if (t === 'email' && mail) mail.webContents.focus(); else if (win && !win.isDestroyed()) win.webContents.focus();
 }
 function criarMail() {
   if (mail || !win || win.isDestroyed()) return mail;
   mail = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, devTools: false, spellcheck: false, backgroundThrottling: false } });
-  mail.setBackgroundColor('#F3F5F8');
+  mail.setBackgroundColor('#040C26');
   win.contentView.addChildView(mail);
   proteger(mail.webContents);
   mail.webContents.loadFile(path.join(__dirname, 'app', 'index.html'));
@@ -175,54 +175,33 @@ ipcMain.on('avisos', (e, n) => { marcarAvisos(n); if (win && !win.isDestroyed())
 ipcMain.on('atrasada', (e, titulo) => { trazerParaFrente(); irPara('email'); notificar('Demanda atrasada', titulo, 'abrir_atrasadas'); });
 
 /* ---------- RD e E-mails conversando ---------- */
-ipcMain.handle('eco:ir', async (e, t) => {
-  if (!['inicio', 'rd', 'email'].includes(t)) return false;
+/* recado obrigatório não lido: volta para ele */
+async function sair(t) {
   const saiu = tela === 'email' && t !== 'email'; irPara(t);
-  /* recado obrigatório não lido: volta para ele */
   if (saiu && base.ativo()) { const r = await base.api.pendentes(); if (r && r.dados && r.dados.length && tela !== 'email') { irPara('email'); return 'recado'; } }
   return true;
-});
+}
+const ID = /^[0-9a-f-]{36}$/i;
+ipcMain.handle('eco:ir', (e, t) => ['inicio', 'rd', 'email'].includes(t) ? sair(t) : false);
+/* do E-mails para o RD: no cartão do cliente ou no cadastro */
+ipcMain.handle('eco:rd', async (e, id) => { const r = await sair('rd'); if (r === true && (id === 'novo' || ID.test(id || ''))) win.webContents.send('tp:evento', 'abrir_cartao', { id }); return r; });
 ipcMain.handle('eco:preparar', () => { criarMail(); return true; });
 ipcMain.on('eco:aviso', (e, t, c) => notificar(String(t || '').slice(0, 80), c, 'abrir_rd', true));
-/* roda dentro da tela do E-mails: escolhe o cliente, o modelo e completa o que o RD já sabe */
-async function preencherEmail(p) {
-  const espera = async f => { for (let i = 0; i < 100; i++) { try { if (f()) return true; } catch (x) {} await new Promise(r => setTimeout(r, 100)); } return false; };
-  if (!await espera(() => typeof setCli === 'function' && document.querySelector('#tpl [data-t]') && document.querySelector('#c_nome'))) return 'demorou';
-  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  setCli(p.cliente);
-  const b = p.modelo && document.querySelector('#tpl [data-t="' + p.modelo + '"]');
-  if (b) b.click();
-  if (b && p.campos) {
-    await new Promise(r => setTimeout(r, 60));
-    for (const k of Object.keys(p.campos)) {
-      const c = document.getElementById('f_' + k), v = p.campos[k];
-      if (!c) continue;
-      /* o que o cartão não sabe fica em branco: nunca o valor de exemplo do modelo */
-      c.value = c.tagName === 'SELECT' && ![...c.options].some(o => o.value === v) ? '' : v; c.dispatchEvent(new Event('input', { bubbles: true })); c.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-  }
-  window.scrollTo(0, 0);
-  return b ? 'ok' : 'sem_modelo';
-}
+/* do RD para o E-mails: a própria tela busca o cartão e preenche (src/app/ponte.js) */
 ipcMain.handle('eco:abrir-email', async (e, p) => {
-  const tx = (v, n) => String(v == null ? '' : v).slice(0, n), c = (p && p.cliente) || {};
-  if (!/^[0-9a-f-]{36}$/i.test(c.id || '')) return 'erro';
-  const dados = {
-    cliente: { id: c.id, codigo: tx(c.codigo, 20), tipo: c.tipo === 'pf' ? 'pf' : 'pj', nome: tx(c.nome, 160), contato: tx(c.contato, 120), cnpj: tx(c.cnpj, 20), email: tx(c.email, 160), telefone: tx(c.telefone, 30), operadora: '', plano: '' },
-    modelo: /^[a-z]{3,20}$/.test(p.modelo || '') ? p.modelo : '',
-    campos: Object.fromEntries(Object.entries(p.campos || {}).filter(([k]) => ['vidas', 'opAtual', 'atual'].includes(k)).map(([k, v]) => [k, tx(v, 60)]))
-  };
-  irPara('email', true);
+  if (!p || !ID.test(p.id || '')) return 'erro';
+  const m = /^[a-z]{3,20}$/.test(p.modelo || '') ? p.modelo : null;
+  irPara('email');
   const wc = mail.webContents;
   if (wc.isLoading()) await new Promise(r => wc.once('did-finish-load', r));
-  try { return await wc.executeJavaScript('(' + preencherEmail.toString() + ')(' + JSON.stringify(dados) + ')', true); } catch { return 'erro'; }
+  try { return await wc.executeJavaScript(`tpPonte.abrir(${JSON.stringify(p.id)},${JSON.stringify(m)})`, true); } catch { return 'erro'; }
 });
 
 /* base central: login, clientes, envios, fila e recados */
 function avisar(tipo, dados) {
   if (!win || win.isDestroyed()) return;
   win.webContents.send('tp:evento', tipo, dados);
-  if (mail && !/^rd/.test(tipo)) mail.webContents.send('tp:evento', tipo, dados);
+  if (mail && !/^rd_/.test(tipo)) mail.webContents.send('tp:evento', tipo, dados);
   if (tipo === 'sessao' && !dados) { irPara('inicio'); fecharMail(); }
   if (tipo === 'rd_recebi') notificar('Novo cliente para você', 'O gestor entregou um cliente. Abra o RD para falar com ele.', 'abrir_rd');
   if (tipo === 'rd_distribuir') notificar('Cliente para distribuir', 'Um cliente qualificado espera um consultor.', 'abrir_rd', true);
@@ -242,7 +221,7 @@ function avisar(tipo, dados) {
 for (const [nome, fn] of Object.entries(base.api)) {
   ipcMain.handle('sys:' + nome, async (e, ...a) => { if (!base.ativo() && nome !== 'sessao') return { erro: 'Base não configurada.' }; try {
     const r = await fn(...a);
-    if (nome === 'registrarEnvio' && r && r.dados && r.dados.cliente && win && !win.isDestroyed()) win.webContents.send('tp:evento', 'envio', { cliente_id: r.dados.cliente.id, modelo: a[1] });
+    if (nome === 'registrarEnvio' && r && r.dados && r.dados.cliente && win && !win.isDestroyed()) { const d = { cliente_id: r.dados.cliente.id, modelo: a[1] }; win.webContents.send('tp:evento', 'envio', d); if (mail) mail.webContents.send('tp:evento', 'rd_envio', d); }
     return r;
   } catch (x) { return { erro: String((x && x.message) || x) }; } });
 }

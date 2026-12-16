@@ -1,0 +1,13 @@
+ECOSSISTEMA TP 2.1.0
+
+ANTES DE LIBERAR
+1. No Supabase, SQL Editor, rode supabase/08_rd_email_unificado.sql (precisa do 07). Quem ainda estiver na 2.0 continua trabalhando.
+2. Depois libere a versão no GitHub (Actions, Run workflow).
+
+O QUE MUDOU
+- O cartão do RD é a única ficha do cliente. O E-mails abre por ele e já sai preenchido.
+- O que é escrito num e-mail volta para o cartão e vale para o próximo: Estudo, Plano de Ação, Pedido, Repasse e, na ADM, o Contrato efetivado.
+- Os modelos não têm mais valores de exemplo nem dados do cliente anterior.
+- Cinco passos iguais nos dois programas. Copiar o e-mail faz o cartão andar.
+- Comercial: pular passo ou deixar campo importante em branco pede o motivo. Fica nas Atividades; os passos pulados também aparecem no Analítico.
+- Cartão do cliente preto no RD e no E-mails. O E-mails ganhou o visual do RD.
