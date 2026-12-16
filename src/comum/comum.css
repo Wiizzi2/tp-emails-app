@@ -18,3 +18,6 @@ box-shadow:inset 0 1px 0 rgba(255,255,255,.26),inset 0 0 0 1px rgba(255,255,255,
 .trilho span{position:relative;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#15171B;color:#7F8895;box-shadow:inset 0 0 0 1px #454B56;transition:background-color .4s ease,color .4s ease}.trilho span svg{display:block}
 .trilho span.ok{background:linear-gradient(140deg,#F4F6F9,#A7AFBB);color:#0A0B0D;box-shadow:none}.trilho span.pulo{background:#15171B;color:#FFD68A;box-shadow:inset 0 0 0 1.5px #C99A3A}.trilho span.at{background:var(--g);color:var(--t);box-shadow:0 0 0 3px rgba(0,146,255,.32)}
 @media(prefers-reduced-motion:reduce){.cartao *,.cartao{animation:none!important;transition:none!important}}
+
+/* etapas do funil novo: cada coluna com a sua cor */
+[data-e=leads]{--g:var(--e-novo);--t:#04222B}[data-e=sdr]{--g:linear-gradient(150deg,#A9C4FF,#6F95F2);--t:#081B45}[data-e=ligacao]{--g:var(--e-contato);--t:#fff}[data-e=curto]{--g:linear-gradient(150deg,#FFA3C4,#F0629A);--t:#3D0219}[data-e=longo]{--g:var(--e-distribuir);--t:#fff}[data-e=followup]{--g:var(--e-fechamento);--t:#321000}[data-e=documentacao]{--g:var(--e-estudo);--t:#04241E}[data-e=emissao]{--g:linear-gradient(150deg,#9AD8FF,#35A6F5);--t:#04213D}[data-e=implantacao]{--g:linear-gradient(150deg,#D2EE7C,#97C22B);--t:#1F2B00}

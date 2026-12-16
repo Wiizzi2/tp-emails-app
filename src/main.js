@@ -27,6 +27,7 @@ function mostrar(evento) {
   win.show(); win.focus();
   if (evento === 'abrir_rd') irPara('rd');
   else if (evento === 'abrir_fila') irPara('adm');
+  else if (evento === 'abrir_chat' && tela !== 'email') win.webContents.send('tp:evento', evento, null);
   else if (evento) { irPara('email'); if (mail) mail.webContents.send('tp:evento', evento, null); }
 }
 function arrumar() {
@@ -193,6 +194,7 @@ ipcMain.handle('eco:doc', async (e, id) => {
   if (!/^https:\/\/[a-z0-9]+\.supabase\.co\/storage\//.test(r.dados || '')) return { erro: 'Link inválido.' };
   shell.openExternal(r.dados); return { dados: true };
 });
+ipcMain.handle('eco:chat', () => { if (mail && tela === 'email') mail.webContents.send('tp:evento', 'abrir_chat', null); return true; });
 ipcMain.handle('eco:zap', (e, t) => { let n = String(t || '').replace(/\D/g, '').replace(/^0+/, ''); if (n.length < 10 || n.length > 13) return false; if (n.length < 12) n = '55' + n; shell.openExternal('https://wa.me/' + n); return true; });
 ipcMain.handle('eco:preparar', () => { criarMail(); return true; });
 ipcMain.on('eco:aviso', (e, t, c) => notificar(String(t || '').slice(0, 80), c, 'abrir_rd', true));

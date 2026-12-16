@@ -12,7 +12,7 @@ contextBridge.exposeInMainWorld('tpApp', {
 });
 /* base central (só funções; nada de chave ou sessão chega à página) */
 const sys = {};
-for (const n of ['sessao','entrar','sair','esqueci','trocarSenha','registrarEnvio','buscarClientes','cliente','nota','envios','fila','iniciarTarefa','concluirTarefa','demandas','abrirDemanda','mudarUrgencia','pausarDemanda','retomarDemanda','notas','addNota','conversas','abrirConversa','mensagens','enviarMensagem','marcarLidas','equipe','recados','pendentes','enviarRecado','marcarLido','rdLista','rdAbrir','rdPular','rdEtapa','rdSalvar'])
+for (const n of ['sessao','entrar','sair','esqueci','trocarSenha','registrarEnvio','buscarClientes','cliente','nota','envios','fila','iniciarTarefa','concluirTarefa','demandas','abrirDemanda','mudarUrgencia','pausarDemanda','retomarDemanda','notas','addNota','conversas','abrirConversa','mensagens','enviarMensagem','marcarLidas','equipe','recados','pendentes','enviarRecado','marcarLido','rdLista','rdAbrir','rdPular','rdFase','rdSalvar'])
   sys[n] = (...a) => ipcRenderer.invoke('sys:' + n, ...a);
 sys.aoEvento = cb => { const f = (e, t, d) => cb(t, d); ipcRenderer.on('tp:evento', f); return () => ipcRenderer.removeListener('tp:evento', f); };
 contextBridge.exposeInMainWorld('tpSys', sys);

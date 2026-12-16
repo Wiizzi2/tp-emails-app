@@ -125,7 +125,7 @@ function iniciarTempoReal() {
       const chave = t.cliente_id + t.dist_em;
       if (t.dist_para === eu.id && t.dist_por !== eu.id && agora(t.dist_em) && !avisados.has(chave)) { avisados.add(chave); push('rd_recebi', { cliente_id: t.cliente_id }); }
       const ch2 = t.cliente_id + 'd' + t.mudou_em;
-      if ((t.etapa === 'distribuir' || (p.eventType === 'INSERT' && t.etapa === 'novo' && !t.recebido_em)) && t.mudou_por !== eu.id && agora(t.mudou_em) && (eu.papel === 'gestor' || eu.master) && !avisados.has(ch2)) { avisados.add(ch2); push('rd_distribuir', { cliente_id: t.cliente_id }); }
+      if ((p.eventType === 'INSERT' && !t.recebido_em) && t.mudou_por !== eu.id && agora(t.mudou_em) && (eu.papel === 'gestor' || eu.master) && !avisados.has(ch2)) { avisados.add(ch2); push('rd_distribuir', { cliente_id: t.cliente_id }); }
     })
     .subscribe();
 }
@@ -140,7 +140,14 @@ function pararTempoReal() { if (canal && sb) sb.removeChannel(canal); if (canalR
 /* ---------- RD ---------- */
 const semRd = e => /rd_[a-z]+|documentos|ajustes/.test(e || '') && /schema cache|does not exist|could not find/i.test(e);
 const rpc = async (fn, args) => { const r = await ok(sb.rpc(fn, args)); return semRd(r.erro) ? { erro: 'A base ainda não tem o RD.', sem_rd: true } : r; };
-const CARTAO = 'cliente_id,etapa,ordem_max,retorno_em,motivo,dados,feitos,pulos,sdr_id,entrou_em,recebido_em,fechado_em,mudou_em,etapa_em,cliente:clientes!inner(id,codigo,nome,contato,cnpj,email,telefone,operadora,plano,docs:documentos(count),consultor:perfis!clientes_consultor_id_fkey(id,nome,membro))';
+const CARTAO = 'cliente_id,fase,fase_max,etapa,ordem_max,retorno_em,motivo,dados,feitos,pulos,sdr_id,entrou_em,recebido_em,fechado_em,mudou_em,etapa_em,cliente:clientes!inner(id,codigo,nome,contato,cnpj,email,telefone,operadora,plano,docs:documentos(count),consultor:perfis!clientes_consultor_id_fkey(id,nome,membro))';
+/* a coluna do cartão: Retorno vira longo (mais de 30 dias), curto ou, no dia, Ligação. Anda sozinha com o calendário */
+const coluna = c => {
+  if (c.fase !== 'retorno') return c.fase; if (!c.retorno_em) return 'ligacao';
+  const d0 = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), n = Math.round((d0(new Date(c.retorno_em)) - d0(new Date())) / 864e5);
+  return n <= 0 ? 'ligacao' : n <= 30 ? 'curto' : 'longo';
+};
+const comColuna = c => c && c.fase ? { ...c, etapa: coluna(c) } : c;
 /* até a 2.0 os modelos vinham com valores de exemplo: e-mails de antes disso não servem de memória */
 const LIMPOS = '2026-12-16T03:00:00Z';
 const DOC = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', heic: 'image/heic', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', csv: 'text/csv', txt: 'text/plain', zip: 'application/zip', rar: 'application/vnd.rar', odt: 'application/vnd.oasis.opendocument.text', ods: 'application/vnd.oasis.opendocument.spreadsheet' };
@@ -150,7 +157,7 @@ const rd = {
     for (let i = 0; i < 20; i++) {
       const r = await ok(sb.from('rd_cartoes').select(CARTAO).or('fechado_em.is.null,fechado_em.gte.' + desde).order('cliente_id').range(i * 1000, i * 1000 + 999));
       if (r.erro) return semRd(r.erro) ? { erro: 'A base ainda não tem o RD.', sem_rd: true } : r;
-      tudo.push(...r.dados); if (r.dados.length < 1000) break;
+      tudo.push(...r.dados.map(comColuna)); if (r.dados.length < 1000) break;
     }
     return { dados: tudo };
   },
@@ -163,7 +170,7 @@ const rd = {
     }
     return { dados: tudo };
   },
-  rdEventos: (id) => ok(sb.from('eventos').select('id,tipo,descricao,created_at,dados,autor:perfis(nome,membro)').eq('cliente_id', id).order('id', { ascending: false }).limit(60)),
+  rdEventos: (id, tudo) => ok(sb.from('eventos').select('id,tipo,descricao,created_at,dados,autor:perfis(nome,membro)').eq('cliente_id', id).order('id', { ascending: false }).limit(tudo ? 1000 : 60)),
   /* tudo o que o E-mails precisa de um cliente: o cartão (ou só o cliente, se ele já está no dia a dia) e o último envio de cada modelo */
   rdAbrir: async (id) => {
     const [c, e] = await Promise.all([ok(sb.from('rd_cartoes').select(CARTAO).eq('cliente_id', id).maybeSingle()), ok(sb.from('envios').select('modelo,dados').eq('cliente_id', id).gte('created_at', LIMPOS).order('created_at', { ascending: false }).limit(40))]);
@@ -179,10 +186,11 @@ const rd = {
       const lista = v.filter(x => !x.titular_id).map(t => ({ t: t.vinculo || '', nome: t.nome, nasc: t.nascimento || '', email: t.email || '', tel: t.telefone || '', vl: rs(t.valor), deps: v.filter(d => d.titular_id === t.id).map(d => ({ nome: d.nome, par: d.parentesco || '', nasc: d.nascimento || '', vl: rs(d.valor) })) }));
       if (lista.length) ultimos.repasse = { lista };
     }
-    return { dados: { cartao: { ...(c.dados || { cliente_id: id, etapa: null, dados: {}, feitos: {}, pulos: {} }), cliente: k.dados }, ultimos } };
+    return { dados: { cartao: { ...(comColuna(c.dados) || { cliente_id: id, etapa: null, dados: {}, feitos: {}, pulos: {} }), cliente: k.dados }, ultimos } };
   },
   rdPular: (id, ate, motivo, detalhe) => rpc('rd_pular', { p_cliente: id, p_ate: ate, p_motivo: motivo, p_detalhe: detalhe || null }),
   rdEtapa: (id, etapa, motivo, detalhe) => rpc('rd_etapa', { p_cliente: id, p_etapa: etapa, p_motivo: motivo || null, p_detalhe: detalhe || null }),
+  rdFase: (id, f, quando, motivo, detalhe) => rpc('rd_fase', { p_cliente: id, p_fase: f, p_quando: quando || null, p_motivo: motivo || null, p_detalhe: detalhe || null }),
   rdRetorno: (id, quando, texto, tipo) => rpc('rd_retorno', { p_cliente: id, p_quando: quando || null, p_texto: texto || null, p_tipo: tipo || 'nota' }),
   rdCadastrar: (p) => rpc('rd_cadastrar', { p }),
   rdMover: (id, m) => rpc('rd_mover', { p_cliente: id, p_etapa: m.etapa || null, p_retorno: m.retorno || null, p_texto: m.texto || null, p_tipo: m.tipo || 'nota' }),

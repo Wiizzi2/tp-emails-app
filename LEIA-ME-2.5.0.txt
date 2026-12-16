@@ -1,0 +1,18 @@
+ECOSSISTEMA TP 2.5.0
+
+ANTES DE PUBLICAR: rode supabase/10_funil_novo.sql no Supabase (precisa do 09).
+CONTAS MASTER (Tom e Gabriel): supabase/contas-master.sql, com os e-mails de vocês, e depois Authentication > Users.
+
+RD
+- Funil novo: Novos (menu: Leads ou SDR), Ligação, Retorno curto (até 30 dias), Retorno longo (mais de 30 dias), Follow-up, Negociação, Documentação, Emissão, Implantação. Carteira só para ADM e Master. Declinados à parte.
+- Consultor que cadastra já entra em Negociação. No cadastro dá para escolher Leads ou SDR.
+- Retorno anda sozinho: longo vira curto quando faltam 30 dias e cai em Ligação no dia marcado.
+- O topo de cada coluna soma o investimento mensal dos cartões.
+- Relógio em cada cartão: marcar, remarcar, dar como feito ou tirar.
+- Chegou na Implantação: a ADM recebe o pedido.
+- Anotações e Histórico em abas; "Vida do cliente" mostra tudo, mês a mês, com busca.
+- Nomes e informações em maiúsculas na tela (e-mail não). Para o cliente, o e-mail continua com a escrita normal.
+
+GERAL
+- Chat no menu, em todas as telas.
+- Campos: nome da empresa, nome do proprietário, telefone principal e e-mail principal da empresa.
