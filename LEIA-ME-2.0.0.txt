@@ -1,0 +1,28 @@
+Ecossistema TP 2.0.0 (antes: TP E-mails)
+
+O QUE MUDOU
+- O programa agora se chama Ecossistema TP e tem dois aplicativos: RD e E-mails.
+- RD: cadastro, distribuição, etapas, retornos, cartão do cliente com código TP,
+  Analítico e, para o Master, Acessos.
+- O E-mails é o mesmo de antes. No cartão do RD, "Escrever no E-mails" abre o
+  modelo certo com o cliente preenchido. Ao copiar, o cartão anda sozinho.
+- Login, preferências e atualização automática continuam.
+
+COMO PUBLICAR (nesta ordem)
+1. Supabase > SQL Editor: rode 05, 06 (se ainda não rodou) e 07_rd.sql.
+   Pode rodar o 07 mais de uma vez.
+2. Diga quem é Master (troque pelo e-mail de login):
+   update public.equipe set master = true where email in ('...');
+3. Publique a tag:
+   git tag v2.0.0
+   git push origin v2.0.0
+
+Se o programa sair antes do 07, o E-mails funciona e o RD avisa que falta a base.
+
+IMPORTANTE
+- O 07 também protege o E-mails: um consultor não registra envio em cliente
+  que está com outro. Ele recebe o aviso para falar com o gestor.
+- No Mac: baixe o .dmg novo e entre de novo com o seu login. Pode apagar o
+  TP E-mails antigo.
+- O arquivo do programa no Windows continua "TP E-mails.exe" por dentro, para
+  a atualização e o "abrir com o Windows" não quebrarem.

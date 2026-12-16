@@ -1,6 +1,5 @@
-# TP E-mails
+# Ecossistema TP
 
-Programa de modelos de e-mail da TP Consultoria em Gestão de Benefícios (uso interno).
+RD e E-mails da TP Consultoria em Gestão de Benefícios, num programa só para Windows e Mac.
 
-**Instalar:** baixe o `TP-E-mails-Setup-x.y.z.exe` da versão mais recente em *Releases* e dê dois cliques.
-O programa abre junto com o Windows e se atualiza sozinho.
+Instaladores em Releases. Como publicar: `LEIA-ME-2.0.0.txt`.

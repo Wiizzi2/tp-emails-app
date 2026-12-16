@@ -1,11 +1,11 @@
 'use strict';
-/* Ligação do TP E-mails com a base central (Supabase).
+/* Ligação do Ecossistema TP (RD e E-mails) com a base central (Supabase).
    Roda no processo principal: a página nunca vê chaves nem sessão. */
 const { app, safeStorage } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
-let sb = null, push = () => {}, canal = null, eu = null;
+let sb = null, push = () => {}, canal = null, canalRd = null, eu = null;
 
 /* config.json: {"url":"https://xxxx.supabase.co","anonKey":"..."} (a chave anon é pública por natureza; a segurança está nas regras do banco) */
 function lerConfig() {
@@ -67,7 +67,8 @@ const ok = async (p) => { try { const r = await p; if (r && r.error) return erro
 async function perfil() {
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return null;
-  const { data } = await sb.from('perfis').select('id,email,nome,membro,area,papel,ativo').eq('id', user.id).single();
+  let { data, error } = await sb.from('perfis').select('id,email,nome,membro,area,papel,ativo,master').eq('id', user.id).single();
+  if (error) ({ data } = await sb.from('perfis').select('id,email,nome,membro,area,papel,ativo').eq('id', user.id).single());   // base ainda sem o 07
   return data || { id: user.id, email: user.email, ativo: false };
 }
 
@@ -114,16 +115,57 @@ function iniciarTempoReal() {
       push('mensagem', m);
     })
     .subscribe();
+  /* canal próprio: se a base ainda não tiver o RD, os recados e o chat não são afetados */
+  canalRd = sb.channel('tp-rd-' + eu.id)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'rd_cartoes' }, p => {
+      push('rd', null);
+      const t = p.new || {}; if (!eu || !t.cliente_id) return;
+      const agora = x => x && Math.abs(Date.now() - Date.parse(x)) < 120000;
+      const chave = t.cliente_id + t.dist_em;
+      if (t.dist_para === eu.id && t.dist_por !== eu.id && agora(t.dist_em) && !avisados.has(chave)) { avisados.add(chave); push('rd_recebi', { cliente_id: t.cliente_id }); }
+      const ch2 = t.cliente_id + 'd' + t.mudou_em;
+      if (t.etapa === 'distribuir' && t.mudou_por !== eu.id && agora(t.mudou_em) && (eu.papel === 'gestor' || eu.master) && !avisados.has(ch2)) { avisados.add(ch2); push('rd_distribuir', { cliente_id: t.cliente_id }); }
+    })
+    .subscribe();
 }
+const avisados = new Set();
 const nomes = new Map();
 async function nomeDe(id) {
   if (nomes.has(id)) return nomes.get(id);
   try { const r = await sb.from('perfis').select('nome').eq('id', id).single(); const n = (r.data && r.data.nome) || 'Colega'; nomes.set(id, n); return n; } catch { return 'Colega'; }
 }
-function pararTempoReal() { if (canal && sb) sb.removeChannel(canal); canal = null; }
+function pararTempoReal() { if (canal && sb) sb.removeChannel(canal); if (canalRd && sb) sb.removeChannel(canalRd); canal = canalRd = null; }
+
+/* ---------- RD ---------- */
+const semRd = e => /rd_[a-z]+/.test(e || '') && /schema cache|does not exist|could not find/i.test(e);
+const rpc = async (fn, args) => { const r = await ok(sb.rpc(fn, args)); return semRd(r.erro) ? { erro: 'A base ainda não tem o RD.', sem_rd: true } : r; };
+const CARTAO = 'cliente_id,etapa,ordem_max,retorno_em,motivo,dados,sdr_id,entrou_em,recebido_em,fechado_em,mudou_em,cliente:clientes!inner(id,codigo,nome,contato,cnpj,email,telefone,consultor:perfis!clientes_consultor_id_fkey(id,nome,membro))';
+const rd = {
+  rdLista: async () => {
+    const d = new Date(), desde = new Date(d.getFullYear(), d.getMonth() - 11, 1).toISOString(), tudo = [];
+    for (let i = 0; i < 20; i++) {
+      const r = await ok(sb.from('rd_cartoes').select(CARTAO).or('fechado_em.is.null,fechado_em.gte.' + desde).order('cliente_id').range(i * 1000, i * 1000 + 999));
+      if (r.erro) return semRd(r.erro) ? { erro: 'A base ainda não tem o RD.', sem_rd: true } : r;
+      tudo.push(...r.dados); if (r.dados.length < 1000) break;
+    }
+    return { dados: tudo };
+  },
+  rdEventos: (id) => ok(sb.from('eventos').select('id,tipo,descricao,created_at,dados,autor:perfis(nome,membro)').eq('cliente_id', id).order('id', { ascending: false }).limit(60)),
+  rdCadastrar: (p) => rpc('rd_cadastrar', { p }),
+  rdMover: (id, m) => rpc('rd_mover', { p_cliente: id, p_etapa: m.etapa || null, p_retorno: m.retorno || null, p_texto: m.texto || null, p_tipo: m.tipo || 'nota' }),
+  rdDistribuir: (id, quem) => rpc('rd_distribuir', { p_cliente: id, p_consultor: quem }),
+  rdDeclinar: (id, motivo) => rpc('rd_declinar', { p_cliente: id, p_motivo: motivo }),
+  rdReabrir: (id) => rpc('rd_reabrir', { p_cliente: id }),
+  rdGanhar: (id) => rpc('rd_ganhar', { p_cliente: id }),
+  rdSalvar: (id, p) => rpc('rd_salvar', { p_cliente: id, p }),
+  rdExcluir: (id) => rpc('rd_excluir', { p_cliente: id }),
+  rdEquipe: () => rpc('rd_equipe'),
+  rdEquipeSalvar: (p) => rpc('rd_equipe_salvar', { p })
+};
 
 /* ---------- operações ---------- */
 const api = {
+  ...rd,
   sessao, entrar, sair, esqueci, trocarSenha,
   registrarEnvio: (c, modelo, assunto, dados) => ok(sb.rpc('registrar_envio', { p_cliente: c, p_modelo: modelo, p_assunto: assunto, p_dados: dados || {} })),
   buscarClientes: (q) => ok(sb.rpc('buscar_clientes', { q: String(q || ''), lim: 25 })),

@@ -1,7 +1,7 @@
 {
   "name": "tp-emails",
-  "version": "1.6.0",
-  "description": "Modelos de e-mail da TP Consultoria",
+  "version": "2.0.0",
+  "description": "Ecossistema TP: RD e E-mails da TP Consultoria",
   "main": "src/main.js",
   "scripts": {
     "dist": "electron-builder --win --x64 --publish never",
@@ -20,11 +20,11 @@
     "electron-updater": "^6.8.11",
     "ws": "^8.23.2"
   },
-  "productName": "TP E-mails",
+  "productName": "Ecossistema TP",
   "private": true,
   "build": {
     "appId": "br.com.tpconsultoria.emails",
-    "productName": "TP E-mails",
+    "productName": "Ecossistema TP",
     "copyright": "© TP Consultoria em Gestão de Benefícios",
     "directories": {
       "output": "dist",
@@ -45,7 +45,7 @@
         }
       ],
       "icon": "build/icon.ico",
-      "artifactName": "TP-E-mails-Setup-${version}.${ext}",
+      "artifactName": "Ecossistema-TP-Setup-${version}.${ext}",
       "executableName": "TP E-mails"
     },
     "nsis": {
@@ -53,7 +53,7 @@
       "perMachine": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "TP E-mails",
+      "shortcutName": "Ecossistema TP",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
       "runAfterFinish": true,
@@ -89,13 +89,13 @@
       "identity": null,
       "hardenedRuntime": false,
       "gatekeeperAssess": false,
-      "artifactName": "TP-E-mails-${version}-mac-${arch}.${ext}",
+      "artifactName": "Ecossistema-TP-${version}-mac-${arch}.${ext}",
       "darkModeSupport": true,
       "minimumSystemVersion": "11.0"
     },
     "dmg": {
-      "title": "TP E-mails ${version}",
-      "artifactName": "TP-E-mails-${version}-${arch}.dmg",
+      "title": "Ecossistema TP ${version}${arch}",
+      "artifactName": "Ecossistema-TP-${version}-${arch}.dmg",
       "window": {
         "width": 540,
         "height": 380
