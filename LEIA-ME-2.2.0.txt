@@ -1,0 +1,9 @@
+ECOSSISTEMA TP 2.2.0
+
+Só muda o visual. Não precisa rodar nada no Supabase (a base é a mesma da 2.1.0).
+
+- Início novo: a foto de quem entrou, o lema "Nossa missão é cuidar de vidas." em lugar fixo e os dois programas na mesma grade.
+- 6 aberturas diferentes: a cada vez que o programa abre, mudam a cena em volta da foto e a saudação.
+- Menu lateral mais fino (de 92 para 72 pixels).
+
+Para publicar: GitHub, Actions, Publicar versão, Run workflow (main).

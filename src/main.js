@@ -12,7 +12,7 @@ app.setAppUserModelId('br.com.tpconsultoria.emails');
 
 /* duas telas na mesma janela: a do Ecossistema (menu, painel e RD) e a do E-mails, ao lado do menu */
 let win = null, mail = null, tela = 'inicio';
-const MENU = 92;
+const MENU = 72;
 const cfgFile = () => path.join(app.getPath('userData'), 'config.json');
 const readCfg = () => { try { return JSON.parse(fs.readFileSync(cfgFile(), 'utf8')); } catch { return {}; } };
 const writeCfg = c => { try { fs.writeFileSync(cfgFile(), JSON.stringify(c)); } catch {} };
