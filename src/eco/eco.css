@@ -218,3 +218,13 @@ table{width:100%;border-collapse:separate;border-spacing:0}th,td{text-align:left
 @media(prefers-reduced-motion:reduce){#pop{animation:none}}
 .ap.ch{background:linear-gradient(150deg,#4FE0C4,#0FA58C);color:#04241E}.col h2{font-size:15.5px}.col h2 em{display:flex;justify-content:space-between;gap:8px}.col h2 em b{margin:0;font:inherit}.mini .ret svg{display:none}
 @media(prefers-reduced-motion:reduce){#chat section{animation:none}}
+
+/* 2.6: informações para o consultor e arquivos */
+.dados .adicional{grid-column:1/-1}.dados .adicional dd{white-space:pre-line;font-weight:500}
+#fPassa{display:grid;gap:12px;margin-top:12px}#fPassa .bt{margin-top:2px}
+#dz header{flex-wrap:wrap;gap:8px}#dz header h2{margin-right:auto}#baixaT[hidden]{display:none}
+.docs .tr.bx{color:#BFE3FF;background:rgba(124,200,255,.1)}.docs .tr:disabled,#baixaT:disabled{opacity:.5;cursor:progress}.docs .tr.indo svg{animation:descendo .7s ease-in-out infinite alternate}@keyframes descendo{to{transform:translateY(3px)}}
+.cxa{padding:14px;border-radius:18px;background:rgba(124,200,255,.07)}.cxa header{display:flex;align-items:center;justify-content:space-between;gap:10px}.cxa header h3{margin:0}
+.mini.solte-ja,.lin.solte-ja{box-shadow:0 0 0 3px #7CC8FF!important}
+@media(prefers-reduced-motion:reduce){.docs .tr.indo svg{animation:none}}
+#fPassa .dois{gap:12px}.passa header h2{font-size:19px}

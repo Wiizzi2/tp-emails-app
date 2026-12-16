@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const { autoUpdater } = require('electron-updater');
 const base = require('./backend');
+const arquivos = require('./arquivos');
 
 /* o programa mudou de nome, mas a pasta de dados é a mesma: login e preferências continuam */
 app.setPath('userData', path.join(app.getPath('appData'), 'TP E-mails'));
@@ -168,7 +169,7 @@ function proteger(wc) {
 }
 
 /* ponte com a página: copiar para o Outlook, abrir com o Windows, versão */
-ipcMain.handle('copy', (e, html, text) => { try { html ? clipboard.write({ html, text }) : clipboard.writeText(text); return true; } catch { return false; } });
+ipcMain.handle('copy', (e, html, text) => { try { html ? clipboard.write({ html, text }) : clipboard.writeText(text); if (html && mail && e.sender === mail.webContents) separarAnexo(); return true; } catch { return false; } });
 ipcMain.handle('version', () => app.getVersion());
 ipcMain.handle('get-startup', () => app.getLoginItemSettings().openAtLogin);
 ipcMain.handle('set-startup', (e, on) => ligarAoIniciar(on));
@@ -194,6 +195,37 @@ ipcMain.handle('eco:doc', async (e, id) => {
   if (!/^https:\/\/[a-z0-9]+\.supabase\.co\/storage\//.test(r.dados || '')) return { erro: 'Link inválido.' };
   shell.openExternal(r.dados); return { dados: true };
 });
+/* arquivos: tudo cai na pasta Downloads. A página recebe só um número e o nome, nunca o caminho no computador */
+const prontos = new Map(), soltos = new Map(); let conta = 0, anexo = null;
+const guardado = f => { const k = String(++conta); prontos.set(k, f); return { dados: { k, nome: path.basename(f), pasta: 'Downloads' } }; };
+const pastaBaixar = () => app.getPath('downloads');
+async function juntar(ids) { const l = []; for (const id of ids) { const r = await base.api.docBytes(id); if (r.erro) return r; l.push(r.dados); } return { dados: l }; }
+const semDisco = x => ({ erro: x && x.code === 'ENOSPC' ? 'Não há espaço no computador.' : 'O arquivo não foi salvo na pasta Downloads.' });
+ipcMain.handle('eco:baixar', async (e, id) => {
+  if (!base.ativo() || !ID.test(id || '')) return { erro: 'Documento não encontrado.' };
+  try { const r = await base.api.docBytes(id); return r.erro ? r : guardado(await arquivos.gravar(pastaBaixar(), r.dados.nome, r.dados.bytes)); } catch (x) { return semDisco(x); }
+});
+ipcMain.handle('eco:baixar-tudo', async (e, cli) => {
+  if (!base.ativo() || !ID.test(cli || '')) return { erro: 'Cliente não encontrado.' };
+  try {
+    const l = await base.api.docLista(cli); if (l.erro) return l; if (!l.dados.length) return { erro: 'Este cliente não tem arquivos.' };
+    const r = await juntar(l.dados.map(d => d.id)); if (r.erro) return r;
+    return guardado(await arquivos.gravar(pastaBaixar(), arquivos.nomeZip(r.dados[0].cliente, 'Documentos'), await arquivos.zipar(r.dados)));
+  } catch (x) { return semDisco(x); }
+});
+ipcMain.handle('eco:mostrar', (e, k) => { const f = prontos.get(String(k)); if (!f || !fs.existsSync(f)) return false; shell.showItemInFolder(f); return true; });
+/* arrastar o .zip do programa direto para o Outlook */
+ipcMain.on('eco:arrastar', (e, k) => { const f = prontos.get(String(k)); if (f && fs.existsSync(f)) e.sender.startDrag({ file: f, icon: nativeImage.createFromPath(path.join(__dirname, 'icon.png')).resize({ width: 48, height: 48 }) }); });
+/* anexo do e-mail: a página diz quais são; o .zip só nasce quando o e-mail é copiado */
+ipcMain.handle('anexo:solto', (e, nome, bytes) => { const b = Buffer.from(bytes || []); if (!b.length) return { erro: 'O arquivo está vazio.' }; if (b.length > 20971520) return { erro: 'O arquivo passa de 20 MB.' }; const k = 's' + (++conta); soltos.set(k, { nome: arquivos.limpo(nome), bytes: b }); return { dados: k }; });
+ipcMain.handle('anexo:preparar', (e, p) => { anexo = p && Array.isArray(p.docs) && p.docs.length ? { em: Date.now(), n: String(p.n || ''), que: String(p.que || 'E-mail').slice(0, 60), cli: { nome: String((p.cli || {}).nome || ''), codigo: String((p.cli || {}).codigo || '') }, docs: p.docs.slice(0, 40).map(String) } : null; return true; });
+async function separarAnexo() {
+  const a = anexo; anexo = null; if (!a || Date.now() - a.em > 20000) return; const diz = d => { if (mail) mail.webContents.send('tp:evento', 'anexo', { n: a.n, ...d }); };
+  try {
+    const l = []; for (const k of a.docs) { if (soltos.has(k)) { l.push(soltos.get(k)); continue; } if (!ID.test(k)) continue; const r = await base.api.docBytes(k); if (r.erro) return diz(r); l.push(r.dados); }
+    if (!l.length) return; const z = await arquivos.zipar(l); diz({ ...guardado(await arquivos.gravar(pastaBaixar(), arquivos.nomeZip(a.cli, a.que), z)).dados, peso: z.length });
+  } catch (x) { diz(semDisco(x)); }
+}
 ipcMain.handle('eco:chat', () => { if (mail && tela === 'email') mail.webContents.send('tp:evento', 'abrir_chat', null); return true; });
 ipcMain.handle('eco:zap', (e, t) => { let n = String(t || '').replace(/\D/g, '').replace(/^0+/, ''); if (n.length < 10 || n.length > 13) return false; if (n.length < 12) n = '55' + n; shell.openExternal('https://wa.me/' + n); return true; });
 ipcMain.handle('eco:preparar', () => { criarMail(); return true; });
@@ -213,7 +245,7 @@ function avisar(tipo, dados) {
   if (!win || win.isDestroyed()) return;
   win.webContents.send('tp:evento', tipo, dados);
   if (mail && !/^rd_/.test(tipo)) mail.webContents.send('tp:evento', tipo, dados);
-  if (tipo === 'sessao' && !dados) { irPara('inicio'); fecharMail(); }
+  if (tipo === 'sessao' && !dados) { prontos.clear(); soltos.clear(); anexo = null; irPara('inicio'); fecharMail(); }
   if (tipo === 'rd_recebi') notificar('Novo cliente para você', 'O gestor entregou um cliente. Abra o RD para falar com ele.', 'abrir_rd');
   if (tipo === 'rd_distribuir') notificar('Cliente para distribuir', 'Um cliente qualificado espera um consultor.', 'abrir_rd', true);
   if (tipo === 'recado') {
@@ -230,7 +262,7 @@ function avisar(tipo, dados) {
   if (tipo === 'demanda_resposta' && longe) notificar('O Comercial respondeu na demanda', dados.titulo, 'abrir_fila', true);
 }
 for (const [nome, fn] of Object.entries(base.api)) {
-  if (nome === 'docLink') continue;
+  if (nome === 'docLink' || nome === 'docBytes') continue;
   ipcMain.handle('sys:' + nome, async (e, ...a) => { if (!base.ativo() && nome !== 'sessao') return { erro: 'Base não configurada.' }; try {
     const r = await fn(...a);
     if (nome === 'registrarEnvio' && r && r.dados && r.dados.cliente && win && !win.isDestroyed()) { const d = { cliente_id: r.dados.cliente.id, modelo: a[1] }; win.webContents.send('tp:evento', 'envio', d); if (mail) mail.webContents.send('tp:evento', 'rd_envio', d); }

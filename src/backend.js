@@ -222,6 +222,12 @@ const rd = {
     const ver = /^(application\/pdf|image\/(png|jpeg|webp))$/.test(d.dados.tipo || ''), r = await ok(sb.storage.from('documentos').createSignedUrl(d.dados.caminho, 60, ver ? {} : { download: d.dados.nome }));
     return r.erro ? r : { dados: r.dados.signedUrl };
   },
+  /* o conteúdo fica no programa principal; a página só recebe o nome */
+  docBytes: async (did) => {
+    const d = await ok(sb.from('documentos').select('nome,caminho,cliente:clientes(nome,codigo)').eq('id', did).maybeSingle()); if (d.erro || !d.dados) return { erro: d.erro || 'Documento não encontrado.' };
+    const r = await ok(sb.storage.from('documentos').download(d.dados.caminho)); if (r.erro || !r.dados) return { erro: r.erro || 'O arquivo não baixou.' };
+    return { dados: { nome: d.dados.nome, cliente: d.dados.cliente || {}, bytes: Buffer.from(await r.dados.arrayBuffer()) } };
+  },
   docApagar: async (did) => {
     const d = await ok(sb.from('documentos').delete().eq('id', did).select('caminho')); if (d.erro) return d; if (!d.dados.length) return { erro: 'Só quem enviou, a ADM ou o gestor apagam.' };
     await ok(sb.storage.from('documentos').remove(d.dados.map(x => x.caminho))); return { dados: true };

@@ -1,0 +1,5 @@
+Ecossistema TP 2.6.0
+1. Supabase: SQL Editor, modo Database, rode supabase/11_informacoes_consultor.sql (pode rodar mais de uma vez).
+2. GitHub: Actions, release, Run workflow.
+O que muda: idades, dependentes e informações adicionais do SDR para o consultor; arquivos no cadastro, no cartão e no E-mails;
+anexo do e-mail em .zip com nome do cliente, feito ao copiar; baixar um arquivo ou todos.
