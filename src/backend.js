@@ -161,6 +161,13 @@ const rd = {
     const k = await ok(sb.from('clientes').select('id,codigo,nome,contato,cnpj,email,telefone,operadora,plano,consultor:perfis!clientes_consultor_id_fkey(id,nome,membro)').eq('id', id).maybeSingle());
     if (k.erro || !k.dados) return { erro: k.erro || 'Cliente não encontrado.' };
     const ultimos = {}; for (const x of e.dados || []) if (!ultimos[x.modelo]) ultimos[x.modelo] = x.dados || {};
+    /* sem repasse recente, a Implantação começa pelas vidas que já estão na base */
+    if (!ultimos.repasse) {
+      const b = await ok(sb.from('beneficiarios').select('id,titular_id,nome,nascimento,vinculo,parentesco,email,telefone,valor').eq('cliente_id', id).eq('ativo', true).order('created_at'));
+      const v = (b.dados || []).filter(x => x.nome !== '(sem nome)'), rs = n => n == null ? '' : Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const lista = v.filter(x => !x.titular_id).map(t => ({ t: t.vinculo || '', nome: t.nome, nasc: t.nascimento || '', email: t.email || '', tel: t.telefone || '', vl: rs(t.valor), deps: v.filter(d => d.titular_id === t.id).map(d => ({ nome: d.nome, par: d.parentesco || '', nasc: d.nascimento || '', vl: rs(d.valor) })) }));
+      if (lista.length) ultimos.repasse = { lista };
+    }
     return { dados: { cartao: { ...(c.dados || { cliente_id: id, etapa: null, dados: {}, feitos: {}, pulos: {} }), cliente: k.dados }, ultimos } };
   },
   rdPular: (id, ate, motivo, detalhe) => rpc('rd_pular', { p_cliente: id, p_ate: ate, p_motivo: motivo, p_detalhe: detalhe || null }),

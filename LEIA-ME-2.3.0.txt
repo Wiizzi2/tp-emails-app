@@ -1,0 +1,9 @@
+ECOSSISTEMA TP 2.3.0
+
+Não precisa rodar nada no Supabase.
+
+- A Administração e o TP Select ganharam o modelo Implantação, o primeiro da lista.
+- Ele já abre com o que o consultor mandou no Repasse: plano, vigência e vidas. Sem Repasse recente, usa as vidas que estão na base.
+- Copiar a Implantação atualiza as vidas do cliente na base. Por isso o programa pede o nome de todas antes de copiar.
+
+Para publicar: GitHub, Actions, Publicar versão, Run workflow (main).
