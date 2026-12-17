@@ -140,7 +140,7 @@ function pararTempoReal() { if (canal && sb) sb.removeChannel(canal); if (canalR
 /* ---------- RD ---------- */
 const semRd = e => /rd_[a-z]+|documentos|ajustes/.test(e || '') && /schema cache|does not exist|could not find/i.test(e);
 const rpc = async (fn, args) => { const r = await ok(sb.rpc(fn, args)); return semRd(r.erro) ? { erro: 'A base ainda não tem o RD.', sem_rd: true } : r; };
-const CARTAO = 'cliente_id,fase,fase_max,etapa,ordem_max,retorno_em,motivo,dados,feitos,pulos,sdr_id,entrou_em,recebido_em,fechado_em,mudou_em,etapa_em,cliente:clientes!inner(id,codigo,nome,contato,cnpj,email,telefone,operadora,plano,docs:documentos(count),consultor:perfis!clientes_consultor_id_fkey(id,nome,membro))';
+const CARTAO = 'cliente_id,fase,fase_max,etapa,ordem_max,retorno_em,motivo,dados,feitos,pulos,sdr_id,sdr_pessoa,entrou_em,recebido_em,fechado_em,mudou_em,etapa_em,cliente:clientes!inner(id,codigo,nome,contato,cnpj,email,telefone,operadora,plano,docs:documentos(count),consultor:perfis!clientes_consultor_id_fkey(id,nome,membro))';
 /* a coluna do cartão: Retorno vira longo (mais de 30 dias), curto ou, no dia, Ligação. Anda sozinha com o calendário */
 const coluna = c => {
   if (c.fase !== 'retorno') return c.fase; if (!c.retorno_em) return 'ligacao';
@@ -234,6 +234,15 @@ const rd = {
   },
   ajustes: () => ok(sb.from('ajustes').select('urgente_horas,hoje_ate,normal_dias,feriados,mudou_em,quem:perfis(nome)').maybeSingle()),
   ajustesSalvar: (a) => rpc('ajustes_salvar', { p_urgente: a.urgente_horas | 0, p_hoje: a.hoje_ate, p_normal: a.normal_dias | 0, p_feriados: a.feriados || [] }),
+  /* pagamentos: a base só responde ao Master, e só o Tom marca como pago */
+  pagQuadro: () => rpc('pag_quadro'),
+  pagRegras: (p) => rpc('pag_regras_salvar', { p }),
+  pagPessoa: (p) => rpc('pag_pessoa_salvar', { p }),
+  pagAjustar: (id, ini, dias, extras) => rpc('pag_ajustar', { p_pessoa: id, p_ini: ini, p_dias: dias == null ? null : dias | 0, p_extras: extras || [] }),
+  pagPagar: (x) => rpc('pag_pagar', { p_pessoa: x.pessoa, p_ini: x.ini, p_fim: x.fim, p_vence: x.vence, p_itens: x.itens, p_total: x.total }),
+  pagDesfazer: (id, ini) => rpc('pag_desfazer', { p_pessoa: id, p_ini: ini }),
+  sdrLista: () => rpc('sdr_lista'),
+  rdSdr: (id, quem) => rpc('rd_sdr', { p_cliente: id, p_pessoa: quem || null }),
   rdEquipe: () => rpc('rd_equipe'),
   rdEquipeSalvar: (p) => rpc('rd_equipe_salvar', { p })
 };

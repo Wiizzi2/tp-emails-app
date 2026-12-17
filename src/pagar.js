@@ -1,0 +1,54 @@
+'use strict';
+/* A conta dos pagamentos. A tela e o lembrete usam esta mesma conta. Datas são textos aaaa-mm-dd, no horário de Brasília. */
+const PAG = (() => {
+  const cent = n => Math.round((n + (n < 0 ? -1e-9 : 1e-9)) * 100) / 100, num = v => Number(v) || 0;
+  const iso = (a, m, d) => new Date(Date.UTC(a, m, d)).toISOString().slice(0, 10), mais = (s, n) => { const [a, m, d] = s.split('-').map(Number); return iso(a, m - 1, d + n); };
+  const dataSP = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const semana = s => new Date(s + 'T12:00:00Z').getUTCDay(), util = (s, fer) => semana(s) % 6 !== 0 && !fer.includes(s);
+  const uteis = (a, b, fer) => { let n = 0; for (let d = a; d <= b; d = mais(d, 1)) if (util(d, fer)) n++; return n; };
+  const entre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+  const reais = v => { let x = String(v == null ? '' : v).replace(/[^\d.,]/g, ''); x = x.includes(',') ? x.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(x) ? x.replace(/\./g, '') : x; return parseFloat(x) || 0; };
+  const mensal = d => reais((d = d || {}).valor || (d.proposta || {}).vl || ((d.opcoes || []).length === 1 ? d.opcoes[0].vl : ''));
+  /* o mês dividido pelos dias de pagamento. O último período vai até o fim do mês. Se cair em fim de semana ou feriado, paga no dia útil anterior */
+  function periodos(a, m, dias, fer) {
+    const ult = new Date(Date.UTC(a, m + 1, 0)).getUTCDate(), l = [...new Set(dias.map(d => Math.min(d, ult)))].sort((x, y) => x - y);
+    return l.map((d, i) => { let v = iso(a, m, d); while (!util(v, fer)) v = mais(v, -1); return { ini: iso(a, m, i ? l[i - 1] + 1 : 1), fim: i === l.length - 1 ? iso(a, m, ult) : iso(a, m, d), vence: v, i, n: l.length }; });
+  }
+  const faixa = (v, g) => v <= num(g.limites[0]) ? 0 : v <= num(g.limites[1]) ? 1 : 2;
+  function bonus(p, c, g) {
+    if (p.variavel === 'nenhum') return null; const v = mensal(c.dados);
+    if (p.variavel === 'percentual') { if (p.alcance !== 'todas' && !c.sdr) return null; return { v: cent(v * num(p.pct) / 100 * (1 - num(p.desconto) / 100)), base: v }; }
+    if (c.sdr !== p.id) return null; return { v: v ? num(g[p.nivel][faixa(v, g)]) : 0, base: v };
+  }
+  /* pagamentos em aberto de uma pessoa, do mais antigo ao atual */
+  function pessoa(p, q, hoje) {
+    const g = q.regras, fer = q.feriados || [], meus = (q.pagamentos || []).filter(x => x.pessoa === p.id), pagos = meus.filter(x => x.pago_em), ja = new Set(pagos.flatMap(x => (x.itens || []).map(i => i.c).filter(Boolean)));
+    const livre = (q.contratos || []).map(c => ({ c, em: dataSP(c.em), b: bonus(p, c, g.faixas) })).filter(x => x.b && x.em >= p.inicio && !ja.has(x.c.id)), usados = new Set(), sai = [];
+    let [a, m] = p.inicio.split('-').map(Number); m--;
+    for (let k = 0; k < 240 && iso(a, m, 1) <= hoje; k++, m++) {
+      if (m > 11) { m = 0; a++; }
+      for (const per of periodos(a, m, g.dias, fer)) {
+        if (per.ini > hoje || per.fim < p.inicio) continue; let ini = per.ini; const dentro = pagos.filter(x => x.ini <= per.fim && x.fim >= per.ini).map(x => x.fim).sort().pop();
+        if (dentro) { if (dentro >= per.fim) continue; ini = mais(dentro, 1); } const de = ini < p.inicio ? p.inicio : ini;
+        const ch = uteis(per.ini, per.fim, fer), dc = uteis(de, per.fim, fer), aj = meus.find(x => x.ini === ini && !x.pago_em) || {}, du = aj.dias == null ? dc : aj.dias, parte = per.i === per.n - 1 ? cent(num(p.fixo) - cent(num(p.fixo) / per.n) * (per.n - 1)) : cent(num(p.fixo) / per.n);
+        const itens = []; if (num(p.fixo)) itens.push({ t: 'fixo', q: per.n > 1 ? `Parte ${per.i + 1} de ${per.n}` + (dc < ch ? `, ${dc} de ${ch} dias úteis` : '') : dc < ch ? `${dc} de ${ch} dias úteis` : 'Mês inteiro', v: dc < ch && ch ? cent(parte * dc / ch) : parte });
+        for (const k2 of ['vt', 'vr']) if (num(p[k2])) itens.push({ t: k2, n: du, u: num(p[k2]), v: cent(du * num(p[k2])) });
+        for (const x of livre) if (!usados.has(x.c.id) && x.em <= per.fim) { usados.add(x.c.id); itens.push({ t: 'bonus', c: x.c.id, q: x.c.nome, cod: x.c.codigo, quem: x.c.consultor, em: x.em, base: x.b.base, v: x.b.v, ...(x.b.base ? {} : { sem: 1 }) }); }
+        for (const x of aj.extras || []) itens.push({ t: 'extra', q: x.d || (num(x.v) < 0 ? 'Desconto' : 'Acréscimo'), v: cent(num(x.v)) });
+        sai.push({ pessoa: p, ini, de, fim: per.fim, vence: per.vence, uteis: dc, dias: aj.dias == null ? null : aj.dias, extras: aj.extras || [], itens, total: cent(itens.reduce((s, i) => s + i.v, 0)), faltam: entre(hoje, per.vence) });
+      }
+    }
+    return sai;
+  }
+  /* desativar a pessoa encerra a conta dela: a tela avisa antes */
+  const abertos = (q, hoje) => (q.pessoas || []).filter(p => p.ativo).flatMap(p => pessoa(p, q, hoje)).sort((x, y) => x.vence < y.vence ? -1 : x.vence > y.vence ? 1 : 0);
+  const din = n => 'R$ ' + n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  /* o lembrete: um por dia, a partir de "lembrar" dias antes, até marcar como pago */
+  function aviso(q, hoje) {
+    const l = abertos(q, hoje).filter(x => x.total > 0 && x.faltam <= num(q.regras.lembrar)); if (!l.length) return null;
+    const at = l.filter(x => x.faltam < 0), hj = l.filter(x => !x.faltam), s = at.length ? at : hj.length ? hj : l, t = din(s.reduce((a, x) => a + x.total, 0)), g = [...new Set(s.map(x => x.pessoa.nome.split(' ')[0]))].join(', ').replace(/, ([^,]*)$/, ' e $1');
+    return { titulo: at.length ? 'Pagamento atrasado' : hj.length ? 'Dia de pagamento' : l[0].faltam === 1 ? 'Pagamento amanhã' : `Pagamento em ${l[0].faltam} dias`, texto: `${g}. Total de ${t}.`, mal: !!at.length };
+  }
+  return { periodos, pessoa, abertos, aviso, dataSP, uteis, mensal, bonus, mais, entre, cent, din, faixa };
+})();
+if (typeof module !== 'undefined') module.exports = PAG;

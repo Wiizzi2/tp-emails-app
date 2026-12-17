@@ -6,6 +6,7 @@ const { autoUpdater } = require('electron-updater');
 const base = require('./backend');
 const arquivos = require('./arquivos');
 const estouros = require('./estouros');
+const PAG = require('./pagar');
 
 /* o programa mudou de nome, mas a pasta de dados é a mesma: login e preferências continuam */
 app.setPath('userData', path.join(app.getPath('appData'), 'TP E-mails'));
@@ -29,6 +30,7 @@ function mostrar(evento) {
   win.show(); win.focus();
   if (evento === 'abrir_rd') irPara('rd');
   else if (evento === 'abrir_fila') irPara('adm');
+  else if (evento === 'abrir_pag') irPara('pag');
   else if (evento === 'abrir_chat' && tela !== 'email') win.webContents.send('tp:evento', evento, null);
   else if (evento) { irPara('email'); if (mail) mail.webContents.send('tp:evento', evento, null); }
 }
@@ -186,7 +188,7 @@ async function sair(t) {
   return true;
 }
 const ID = /^[0-9a-f-]{36}$/i;
-ipcMain.handle('eco:ir', (e, t) => ['inicio', 'rd', 'adm', 'email'].includes(t) ? sair(t) : false);
+ipcMain.handle('eco:ir', (e, t) => ['inicio', 'rd', 'adm', 'email', 'pag'].includes(t) ? sair(t) : false);
 /* do E-mails para o RD: no cartão do cliente ou no cadastro */
 ipcMain.handle('eco:rd', async (e, id) => { const r = await sair('rd'); if (r === true && (id === 'novo' || ID.test(id || ''))) win.webContents.send('tp:evento', 'abrir_cartao', { id }); return r; });
 /* documento: abre no navegador por um link que vale 1 minuto */
@@ -283,6 +285,18 @@ async function conferirEstouros() {
   } catch {} finally { conferindo = false; }
 }
 
+/* dia de pagamento: o Tom é lembrado uma vez por dia, a partir das 9:00, até marcar como pago */
+let pagando = 0;
+async function conferirPagamentos() {
+  const eu = base.ativo() && base.quem(); if (!eu || !eu.ativo || !estouros.RECEBE.includes(eu.membro) || new Date().getHours() < 9) return;
+  const dia = PAG.dataSP(Date.now()); if (readCfg().pagDia === dia || Date.now() - pagando < 600000) return; pagando = Date.now();
+  try {
+    const r = await base.api.pagQuadro(); if (!r || r.erro || !r.dados) return; const a = PAG.aviso(r.dados, dia); if (!a) return;
+    const c = readCfg(); c.pagDia = dia; writeCfg(c); notificar(a.titulo, a.texto, 'abrir_pag', false, true);
+    if (win && !win.isDestroyed()) { if (!win.isFocused()) win.flashFrame(true); win.webContents.send('tp:evento', 'pagar', a); }
+  } catch {}
+}
+
 /* atualização automática: baixa em segundo plano e instala ao fechar (ou na hora, se a pessoa quiser) */
 function setupUpdates() {
   if (!app.isPackaged) return;
@@ -324,7 +338,7 @@ app.whenReady().then(() => {
   if (MAC) app.setAboutPanelOptions({ applicationName: 'Ecossistema TP', applicationVersion: app.getVersion(), copyright: '© TP Consultoria em Gestão de Benefícios' });
   base.iniciar(avisar);
   createWindow(); criarBandeja(); setupUpdates();
-  setTimeout(conferirEstouros, 15000); setInterval(conferirEstouros, 60000);
+  setTimeout(conferirEstouros, 15000); setInterval(conferirEstouros, 60000); setTimeout(conferirPagamentos, 20000); setInterval(conferirPagamentos, 60000);
   win.on('focus', () => win.flashFrame(false));
 });
 app.on('window-all-closed', () => { if (saindo) app.quit(); });
