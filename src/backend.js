@@ -138,6 +138,7 @@ async function nomeDe(id) {
 function pararTempoReal() { if (canal && sb) sb.removeChannel(canal); if (canalRd && sb) sb.removeChannel(canalRd); canal = canalRd = null; }
 
 /* ---------- RD ---------- */
+const UUID = /^[0-9a-f-]{36}$/i;
 const semRd = e => /rd_[a-z]+|documentos|ajustes/.test(e || '') && /schema cache|does not exist|could not find/i.test(e);
 const rpc = async (fn, args) => { const r = await ok(sb.rpc(fn, args)); return semRd(r.erro) ? { erro: 'A base ainda não tem o RD.', sem_rd: true } : r; };
 const CARTAO = 'cliente_id,fase,fase_max,etapa,ordem_max,retorno_em,motivo,dados,feitos,pulos,sdr_id,sdr_pessoa,entrou_em,recebido_em,fechado_em,mudou_em,etapa_em,cliente:clientes!inner(id,codigo,nome,contato,cnpj,email,telefone,operadora,plano,docs:documentos(count),consultor:perfis!clientes_consultor_id_fkey(id,nome,membro))';
@@ -239,8 +240,21 @@ const rd = {
   pagRegras: (p) => rpc('pag_regras_salvar', { p }),
   pagPessoa: (p) => rpc('pag_pessoa_salvar', { p }),
   pagAjustar: (id, ini, dias, extras) => rpc('pag_ajustar', { p_pessoa: id, p_ini: ini, p_dias: dias == null ? null : dias | 0, p_extras: extras || [] }),
-  pagPagar: (x) => rpc('pag_pagar', { p_pessoa: x.pessoa, p_ini: x.ini, p_fim: x.fim, p_vence: x.vence, p_itens: x.itens, p_total: x.total }),
-  pagDesfazer: (id, ini) => rpc('pag_desfazer', { p_pessoa: id, p_ini: ini }),
+  pagCustas: (id, total, paga) => rpc('pag_custas_salvar', { p_cliente: id, p_total: total, p_paga: paga }),
+  /* o comprovante sobe antes; se a base recusar o pagamento, ele é apagado */
+  pagPagar: async (x, nome, bytes) => {
+    let arq = null; nome = String(nome || '').replace(/[\u0000-\u001f\\/]/g, ' ').trim().slice(-200);
+    if (!UUID.test(x && x.pessoa || '')) return { erro: 'Pagamento inválido.' };
+    if (bytes) {
+      const b = Buffer.from(bytes), ext = (/\.(pdf|png|jpe?g|webp)$/i.exec(nome) || [])[1]; if (!ext) return { erro: 'O comprovante precisa ser PDF, PNG, JPG ou WEBP.' };
+      if (!b.length) return { erro: 'O arquivo está vazio.' }; if (b.length > 10485760) return { erro: 'O comprovante passa de 10 MB.' };
+      arq = x.pessoa + '/' + crypto.randomUUID() + '.' + ext.toLowerCase(); const u = await ok(sb.storage.from('comprovantes').upload(arq, b, { contentType: DOC[ext.toLowerCase()], upsert: false })); if (u.erro) return /bucket not found/i.test(u.erro) ? { erro: 'Falta rodar o arquivo 13 no Supabase.' } : u;
+    }
+    const r = await rpc('pag_pagar', { p_pessoa: x.pessoa, p_ini: x.ini, p_fim: x.fim, p_vence: x.vence, p_itens: x.itens, p_total: x.total, p_arq: arq, p_arq_nome: arq && nome });
+    if (r.erro && arq) await ok(sb.storage.from('comprovantes').remove([arq])); return r;
+  },
+  pagDesfazer: async (id, ini) => { const r = await rpc('pag_desfazer', { p_pessoa: id, p_ini: ini }); if (!r.erro && r.dados) await ok(sb.storage.from('comprovantes').remove([r.dados])); return r.erro ? r : { dados: true }; },
+  compLink: async (arq) => { const r = await ok(sb.storage.from('comprovantes').createSignedUrl(arq, 60)); return r.erro ? r : { dados: r.dados.signedUrl }; },
   sdrLista: () => rpc('sdr_lista'),
   rdSdr: (id, quem) => rpc('rd_sdr', { p_cliente: id, p_pessoa: quem || null }),
   rdEquipe: () => rpc('rd_equipe'),

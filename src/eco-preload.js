@@ -2,7 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 /* tela do Ecossistema: só funções; nada de chave ou sessão chega à página */
 const sys = {};
-for (const n of ['sessao','entrar','sair','esqueci','trocarSenha','pendentes','equipe','nota','rdLista','rdEventos','rdCadastrar','rdMover','rdDistribuir','rdDeclinar','rdReabrir','rdGanhar','rdPular','rdFase','conversas','abrirConversa','mensagens','enviarMensagem','marcarLidas','rdRetorno','clientesLista','docLista','docEnviar','docApagar','ajustes','ajustesSalvar','fila','cliente','iniciarTarefa','concluirTarefa','notas','addNota','mudarUrgencia','pausarDemanda','retomarDemanda','abrirDemanda','demandas','rdSalvar','rdExcluir','rdEquipe','rdEquipeSalvar','pagQuadro','pagRegras','pagPessoa','pagAjustar','pagPagar','pagDesfazer','sdrLista','rdSdr'])
+for (const n of ['sessao','entrar','sair','esqueci','trocarSenha','pendentes','equipe','nota','rdLista','rdEventos','rdCadastrar','rdMover','rdDistribuir','rdDeclinar','rdReabrir','rdGanhar','rdPular','rdFase','conversas','abrirConversa','mensagens','enviarMensagem','marcarLidas','rdRetorno','clientesLista','docLista','docEnviar','docApagar','ajustes','ajustesSalvar','fila','cliente','iniciarTarefa','concluirTarefa','notas','addNota','mudarUrgencia','pausarDemanda','retomarDemanda','abrirDemanda','demandas','rdSalvar','rdExcluir','rdEquipe','rdEquipeSalvar','pagQuadro','pagRegras','pagPessoa','pagAjustar','pagPagar','pagDesfazer','pagCustas','sdrLista','rdSdr'])
   sys[n] = (...a) => ipcRenderer.invoke('sys:' + n, ...a);
 contextBridge.exposeInMainWorld('tpSys', sys);
 contextBridge.exposeInMainWorld('tpEco', {
@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('tpEco', {
   abrirEmail: p => ipcRenderer.invoke('eco:abrir-email', p),
   aviso: (t, c) => ipcRenderer.send('eco:aviso', t, c),
   abrirDoc: id => ipcRenderer.invoke('eco:doc', id),
+  abrirComprovante: a => ipcRenderer.invoke('eco:comprovante', a),
   baixar: id => ipcRenderer.invoke('eco:baixar', id),
   baixarTudo: id => ipcRenderer.invoke('eco:baixar-tudo', id),
   mostrar: k => ipcRenderer.invoke('eco:mostrar', k),

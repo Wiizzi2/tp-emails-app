@@ -1,4 +1,0 @@
-Ecossistema TP 2.7.0
-1. Supabase: SQL Editor, modo Database, rode supabase/12_pagamentos.sql (pode rodar mais de uma vez). Os valores entram pelo programa, em Pagar > Regras.
-2. GitHub: Actions, release, Run workflow.
-O que muda: página Pagamentos para o Master, lembrete de pagamento e SDR de origem em cada cliente.

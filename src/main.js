@@ -198,6 +198,13 @@ ipcMain.handle('eco:doc', async (e, id) => {
   if (!/^https:\/\/[a-z0-9]+\.supabase\.co\/storage\//.test(r.dados || '')) return { erro: 'Link inválido.' };
   shell.openExternal(r.dados); return { dados: true };
 });
+/* comprovante de pagamento: mesmo caminho, link de 1 minuto */
+ipcMain.handle('eco:comprovante', async (e, arq) => {
+  if (!base.ativo() || !/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(pdf|png|jpe?g|webp)$/i.test(arq || '')) return { erro: 'Comprovante não encontrado.' };
+  const r = await base.api.compLink(arq); if (r.erro) return r;
+  if (!/^https:\/\/[a-z0-9]+\.supabase\.co\/storage\//.test(r.dados || '')) return { erro: 'Link inválido.' };
+  shell.openExternal(r.dados); return { dados: true };
+});
 /* arquivos: tudo cai na pasta Downloads. A página recebe só um número e o nome, nunca o caminho no computador */
 const prontos = new Map(), soltos = new Map(); let conta = 0, anexo = null;
 const guardado = f => { const k = String(++conta); prontos.set(k, f); return { dados: { k, nome: path.basename(f), pasta: 'Downloads' } }; };
@@ -265,7 +272,7 @@ function avisar(tipo, dados) {
   if (tipo === 'demanda_resposta' && longe) notificar('O Comercial respondeu na demanda', dados.titulo, 'abrir_fila', true);
 }
 for (const [nome, fn] of Object.entries(base.api)) {
-  if (nome === 'docLink' || nome === 'docBytes') continue;
+  if (nome === 'docLink' || nome === 'docBytes' || nome === 'compLink') continue;
   ipcMain.handle('sys:' + nome, async (e, ...a) => { if (!base.ativo() && nome !== 'sessao') return { erro: 'Base não configurada.' }; try {
     const r = await fn(...a);
     if (nome === 'registrarEnvio' && r && r.dados && r.dados.cliente && win && !win.isDestroyed()) { const d = { cliente_id: r.dados.cliente.id, modelo: a[1] }; win.webContents.send('tp:evento', 'envio', d); if (mail) mail.webContents.send('tp:evento', 'rd_envio', d); }

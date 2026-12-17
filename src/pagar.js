@@ -17,13 +17,17 @@ const PAG = (() => {
   const faixa = (v, g) => v <= num(g.limites[0]) ? 0 : v <= num(g.limites[1]) ? 1 : 2;
   function bonus(p, c, g) {
     if (p.variavel === 'nenhum') return null; const v = mensal(c.dados);
-    if (p.variavel === 'percentual') { if (p.alcance !== 'todas' && !c.sdr) return null; return { v: cent(v * num(p.pct) / 100 * (1 - num(p.desconto) / 100)), base: v }; }
+    if (p.variavel === 'percentual') { if (p.alcance === 'proprias' ? c.vend !== p.id : p.alcance !== 'todas' && !c.sdr) return null; const nf = cent(v * num(p.desconto) / 100), liq = cent(v - nf); return { v: cent(liq * num(p.pct) / 100), base: v, conta: { pd: num(p.desconto), nf, liq, pct: num(p.pct) } }; }
     if (c.sdr !== p.id) return null; return { v: v ? num(g[p.nivel][faixa(v, g)]) : 0, base: v };
   }
+  /* custas do advogado: o que o cliente não pagou é dividido entre a TP e quem vendeu. Sem resposta, o pagamento espera */
+  const custas = (c, g) => { if (!c.custas) return { falta: 1, v: 0 }; const total = num(c.custas.total), cliente = num(c.custas.cliente), resto = cent(total - cliente), dele = cent(resto * num(g.custas_pct == null ? 50 : g.custas_pct) / 100); return { v: dele ? -dele : 0, total, cliente, resto, tp: cent(resto - dele) }; };
   /* pagamentos em aberto de uma pessoa, do mais antigo ao atual */
   function pessoa(p, q, hoje) {
     const g = q.regras, fer = q.feriados || [], meus = (q.pagamentos || []).filter(x => x.pessoa === p.id), pagos = meus.filter(x => x.pago_em), ja = new Set(pagos.flatMap(x => (x.itens || []).map(i => i.c).filter(Boolean)));
     const livre = (q.contratos || []).map(c => ({ c, em: dataSP(c.em), b: bonus(p, c, g.faixas) })).filter(x => x.b && x.em >= p.inicio && !ja.has(x.c.id)), usados = new Set(), sai = [];
+    /* se os descontos passam do que há a receber, o que faltou vai para o pagamento seguinte */
+    const ult = pagos.slice().sort((x, y) => x.ini < y.ini ? -1 : 1).pop(), leva = l => (l || []).filter(i => i.t === 'leva').reduce((s, i) => s + num(i.v), 0); let saldo = ult ? leva(ult.itens) : 0;
     let [a, m] = p.inicio.split('-').map(Number); m--;
     for (let k = 0; k < 240 && iso(a, m, 1) <= hoje; k++, m++) {
       if (m > 11) { m = 0; a++; }
@@ -33,8 +37,10 @@ const PAG = (() => {
         const ch = uteis(per.ini, per.fim, fer), dc = uteis(de, per.fim, fer), aj = meus.find(x => x.ini === ini && !x.pago_em) || {}, du = aj.dias == null ? dc : aj.dias, parte = per.i === per.n - 1 ? cent(num(p.fixo) - cent(num(p.fixo) / per.n) * (per.n - 1)) : cent(num(p.fixo) / per.n);
         const itens = []; if (num(p.fixo)) itens.push({ t: 'fixo', q: per.n > 1 ? `Parte ${per.i + 1} de ${per.n}` + (dc < ch ? `, ${dc} de ${ch} dias úteis` : '') : dc < ch ? `${dc} de ${ch} dias úteis` : 'Mês inteiro', v: dc < ch && ch ? cent(parte * dc / ch) : parte });
         for (const k2 of ['vt', 'vr']) if (num(p[k2])) itens.push({ t: k2, n: du, u: num(p[k2]), v: cent(du * num(p[k2])) });
-        for (const x of livre) if (!usados.has(x.c.id) && x.em <= per.fim) { usados.add(x.c.id); itens.push({ t: 'bonus', c: x.c.id, q: x.c.nome, cod: x.c.codigo, quem: x.c.consultor, em: x.em, base: x.b.base, v: x.b.v, ...(x.b.base ? {} : { sem: 1 }) }); }
+        for (const x of livre) if (!usados.has(x.c.id) && x.em <= per.fim) { usados.add(x.c.id); itens.push({ t: 'bonus', c: x.c.id, q: x.c.nome, cod: x.c.codigo, quem: x.c.consultor, em: x.em, base: x.b.base, v: x.b.v, ...(x.b.conta || {}), ...(x.b.base ? {} : { sem: 1 }) }); if (p.variavel === 'percentual' && p.alcance === 'proprias') itens.push({ t: 'custas', k: x.c.id, q: x.c.nome, ...custas(x.c, g) }); }
         for (const x of aj.extras || []) itens.push({ t: 'extra', q: x.d || (num(x.v) < 0 ? 'Desconto' : 'Acréscimo'), v: cent(num(x.v)) });
+        if (saldo && (!ult || ini > ult.ini)) { itens.push({ t: 'saldo', v: -saldo }); saldo = 0; }
+        const soma = cent(itens.reduce((s, i) => s + i.v, 0)); if (soma < 0) { saldo = cent(saldo - soma); itens.push({ t: 'leva', v: -soma }); }
         sai.push({ pessoa: p, ini, de, fim: per.fim, vence: per.vence, uteis: dc, dias: aj.dias == null ? null : aj.dias, extras: aj.extras || [], itens, total: cent(itens.reduce((s, i) => s + i.v, 0)), faltam: entre(hoje, per.vence) });
       }
     }
@@ -49,6 +55,6 @@ const PAG = (() => {
     const at = l.filter(x => x.faltam < 0), hj = l.filter(x => !x.faltam), s = at.length ? at : hj.length ? hj : l, t = din(s.reduce((a, x) => a + x.total, 0)), g = [...new Set(s.map(x => x.pessoa.nome.split(' ')[0]))].join(', ').replace(/, ([^,]*)$/, ' e $1');
     return { titulo: at.length ? 'Pagamento atrasado' : hj.length ? 'Dia de pagamento' : l[0].faltam === 1 ? 'Pagamento amanhã' : `Pagamento em ${l[0].faltam} dias`, texto: `${g}. Total de ${t}.`, mal: !!at.length };
   }
-  return { periodos, pessoa, abertos, aviso, dataSP, uteis, mensal, bonus, mais, entre, cent, din, faixa };
+  return { periodos, pessoa, abertos, aviso, dataSP, uteis, mensal, bonus, mais, entre, cent, din, faixa, custas };
 })();
 if (typeof module !== 'undefined') module.exports = PAG;
