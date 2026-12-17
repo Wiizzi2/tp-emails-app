@@ -188,7 +188,7 @@ async function sair(t) {
   return true;
 }
 const ID = /^[0-9a-f-]{36}$/i;
-ipcMain.handle('eco:ir', (e, t) => ['inicio', 'rd', 'adm', 'email', 'pag'].includes(t) ? sair(t) : false);
+ipcMain.handle('eco:ir', (e, t) => ['inicio', 'rd', 'adm', 'email', 'pag', 'ganhos'].includes(t) ? sair(t) : false);
 /* do E-mails para o RD: no cartão do cliente ou no cadastro */
 ipcMain.handle('eco:rd', async (e, id) => { const r = await sair('rd'); if (r === true && (id === 'novo' || ID.test(id || ''))) win.webContents.send('tp:evento', 'abrir_cartao', { id }); return r; });
 /* documento: abre no navegador por um link que vale 1 minuto */
@@ -304,6 +304,17 @@ async function conferirPagamentos() {
   } catch {}
 }
 
+/* 1º boleto do cliente: um dia depois do vencimento, sem comprovante, avisa quem vendeu e a Administração, uma vez por dia */
+let boletando = 0;
+async function conferirBoletos() {
+  const eu = base.ativo() && base.quem(); if (!eu || !eu.ativo || new Date().getHours() < 9) return;
+  const dia = PAG.dataSP(Date.now()); if (readCfg().bolDia === dia || Date.now() - boletando < 600000) return; boletando = Date.now();
+  try {
+    const r = await base.api.vendasLista(); if (!r || r.erro || !r.dados) return; const adm = ['adm', 'select'].includes(eu.papel), l = r.dados.l.filter(v => !v.boleto && !v.cancelou && v.vence < dia && (adm || v.consultor === eu.id)); if (!l.length) return;
+    const c = readCfg(); c.bolDia = dia; writeCfg(c); notificar(l.length === 1 ? 'Boleto do cliente venceu' : l.length + ' boletos de clientes venceram', l.slice(0, 3).map(v => v.nome).join(', ') + (l.length > 3 ? ' e outros' : '') + '. Confira se pagou e anexe o comprovante.', 'abrir_rd', false, true);
+  } catch {}
+}
+
 /* atualização automática: baixa em segundo plano e instala ao fechar (ou na hora, se a pessoa quiser) */
 function setupUpdates() {
   if (!app.isPackaged) return;
@@ -345,7 +356,7 @@ app.whenReady().then(() => {
   if (MAC) app.setAboutPanelOptions({ applicationName: 'Ecossistema TP', applicationVersion: app.getVersion(), copyright: '© TP Consultoria em Gestão de Benefícios' });
   base.iniciar(avisar);
   createWindow(); criarBandeja(); setupUpdates();
-  setTimeout(conferirEstouros, 15000); setInterval(conferirEstouros, 60000); setTimeout(conferirPagamentos, 20000); setInterval(conferirPagamentos, 60000);
+  setTimeout(conferirEstouros, 15000); setInterval(conferirEstouros, 60000); setTimeout(conferirPagamentos, 20000); setTimeout(conferirBoletos, 25000); setInterval(conferirBoletos, 60000); setInterval(conferirPagamentos, 60000);
   win.on('focus', () => win.flashFrame(false));
 });
 app.on('window-all-closed', () => { if (saindo) app.quit(); });

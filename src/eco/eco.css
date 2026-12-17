@@ -256,3 +256,10 @@ body[data-tela=pag] #avisos{bottom:150px}.pgn{display:flex;gap:9px;align-items:c
 .sdrq .ini,.sdrq .foto{flex:none}
 /* 2.9: fotos guardadas na base, com o mesmo anel das outras */
 .foto.anel{border:1.5px solid #0092FF;padding:1px;background:#fff}.mini .foto.anel{padding:0}.ftp #ftV{flex:none}.ftp .foto,.ftp .ini{width:56px;height:56px}.ftp label.b{cursor:pointer}
+/* 2.10: a venda e os ganhos */
+.marcar.vert{display:grid}.marcar.vert button{min-height:56px;text-align:left;padding:8px 16px}.marcar.vert b{display:block;font-weight:600}.marcar.vert small{display:block;font-size:13.5px;color:#C9DAF0}.marcar.vert [aria-pressed=true] small{color:#fff}.marcar.tres button{flex:1;justify-content:center}.rotg{display:block;font-size:14px;font-weight:500;color:#C9DAF0;margin-bottom:8px}
+.vnd .cta,.cta.rs{grid-template-columns:repeat(3,1fr)}.vnd .cta{margin-top:14px}.vnd label.b{cursor:pointer}.ret.ok{background:#2BB673;color:#04210F}.cta.qt div{padding:10px 11px}
+.gcs{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;flex:none}.gcs>div{padding:18px 22px;display:grid;gap:6px}.gcs span{display:flex;gap:9px;align-items:center;color:#DBEBF6;font-weight:500}.gcs svg{color:var(--sky)}.gcs strong{font-size:32px;font-weight:500}.gcs small{color:var(--mute);font-size:14px}.gcs .ok{background:linear-gradient(140deg,#0A2A66,#0B5FBE 70%,#1390F5)}.gcs .ok small,.gcs .ok svg{color:#E6F3FF}
+.gan .pgc{background:var(--panel)}.gst{display:flex;align-items:center;gap:9px;margin-top:11px;padding-top:11px;border-top:1px solid var(--line);font-weight:500;color:#DBEBF6}.gst svg{color:var(--sky);flex:none}.gst .b{margin-left:auto}
+.pgr1.agu{grid-template-columns:24px 1fr}.pgr1.agu svg{color:var(--sky)}.pgr1.agu.pend svg{color:#FFCC4D}.vbol{margin:8px 0 0 -12px}
+body:has(#lado:not([hidden])) #avisos{left:calc((100% - 534px) / 2);max-width:calc(100% - 560px)}

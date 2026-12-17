@@ -1,4 +1,0 @@
-Ecossistema TP 2.9.0
-1. Supabase: SQL Editor, modo Database, rode supabase/14_fotos_documento.sql (pode rodar mais de uma vez).
-2. GitHub: Actions, release, Run workflow.
-O que muda: cada campo só aceita o que faz sentido nele (RD, Pagar e E-mails), CNPJ com letras, foto de quem não tem login e foto nova de um consultor.

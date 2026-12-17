@@ -206,14 +206,14 @@ const rd = {
     return r;
   },
   docLista: (id) => ok(sb.from('documentos').select('id,nome,tipo,tamanho,caminho,criado_em,enviado_por,quem:perfis!documentos_enviado_por_fkey(nome)').eq('cliente_id', id).order('criado_em', { ascending: false })),
-  docEnviar: async (id, nome, bytes) => {
+  docEnviar: async (id, nome, bytes, volta) => {
     nome = String(nome || '').replace(/[\u0000-\u001f\\/]/g, ' ').trim().slice(-200); const ext = (/\.([a-z0-9]{1,5})$/i.exec(nome) || ['', ''])[1].toLowerCase(), tipo = DOC[ext], b = Buffer.from(bytes || []);
     if (!/^[0-9a-f-]{36}$/i.test(id || '')) return { erro: 'Cliente inválido.' };
     if (!tipo) return { erro: 'Este tipo de arquivo não entra. Use PDF, imagem, Word, Excel ou ZIP.' };
     if (!b.length) return { erro: 'O arquivo está vazio.' }; if (b.length > 20971520) return { erro: 'O arquivo passa de 20 MB.' };
     const caminho = id + '/' + crypto.randomUUID() + '.' + ext, u = await ok(sb.storage.from('documentos').upload(caminho, b, { contentType: tipo, upsert: false }));
     if (u.erro) return /bucket not found/i.test(u.erro) ? { erro: 'A pasta de documentos ainda não existe na base.' } : u;
-    const r = await ok(sb.from('documentos').insert({ cliente_id: id, nome, tipo, tamanho: b.length, caminho }));
+    const q = sb.from('documentos').insert({ cliente_id: id, nome, tipo, tamanho: b.length, caminho }), r = await ok(volta === true ? q.select('id').single() : q);
     if (r.erro) await ok(sb.storage.from('documentos').remove([caminho]));
     return r;
   },
@@ -242,7 +242,14 @@ const rd = {
   pagAjustar: (id, ini, dias, extras) => rpc('pag_ajustar', { p_pessoa: id, p_ini: ini, p_dias: dias == null ? null : dias | 0, p_extras: extras || [] }),
   pagFoto: (id, foto) => rpc('pag_foto', { p_pessoa: id, p_foto: foto || null }),
   sdrFotos: () => rpc('sdr_fotos'),
-  pagCustas: (id, total, paga) => rpc('pag_custas_salvar', { p_cliente: id, p_total: total, p_paga: paga }),
+  /* a venda: o comprovante do boleto vira documento do cliente e é ligado a ela */
+  vendasLista: () => rpc('vendas_lista'), meusGanhos: () => rpc('meus_ganhos'),
+  vendaConcluir: (id, p) => rpc('venda_concluir', { p_cliente: id, p }), vendaCorrigir: (id, p) => rpc('venda_corrigir', { p_cliente: id, p }), vendaVence: (id, d) => rpc('venda_vence', { p_cliente: id, p_vence: d }),
+  vendaCancelar: (id, m) => rpc('venda_cancelar', { p_cliente: id, p_motivo: m }), vendaDescontar: (id, c, s) => rpc('venda_descontar', { p_cliente: id, p_consultor: !!c, p_sdr: !!s }),
+  vendaBoleto: async (id, nome, bytes) => {
+    const d = await api.docEnviar(id, nome, bytes, true); if (d.erro) return d; if (!d.dados || !d.dados.id) return { erro: 'O comprovante não foi guardado.' };
+    const r = await rpc('venda_boleto', { p_cliente: id, p_doc: d.dados.id }); if (r.erro) await api.docApagar(d.dados.id); return r;
+  },
   /* o comprovante sobe antes; se a base recusar o pagamento, ele é apagado */
   pagPagar: async (x, nome, bytes) => {
     let arq = null; nome = String(nome || '').replace(/[\u0000-\u001f\\/]/g, ' ').trim().slice(-200);
