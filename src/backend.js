@@ -68,7 +68,8 @@ const ok = async (p) => { try { const r = await p; if (r && r.error) return erro
 async function perfil() {
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return null;
-  let { data, error } = await sb.from('perfis').select('id,email,nome,membro,area,papel,ativo,master').eq('id', user.id).single();
+  let { data, error } = await sb.from('perfis').select('id,email,nome,membro,area,papel,ativo,master,lider_sdr').eq('id', user.id).single();
+  if (error) ({ data, error } = await sb.from('perfis').select('id,email,nome,membro,area,papel,ativo,master').eq('id', user.id).single());   // base ainda sem o 16
   if (error) ({ data } = await sb.from('perfis').select('id,email,nome,membro,area,papel,ativo').eq('id', user.id).single());   // base ainda sem o 07
   return data || { id: user.id, email: user.email, ativo: false };
 }
@@ -124,8 +125,11 @@ function iniciarTempoReal() {
       const agora = x => x && Math.abs(Date.now() - Date.parse(x)) < 120000;
       const chave = t.cliente_id + t.dist_em;
       if (t.dist_para === eu.id && t.dist_por !== eu.id && agora(t.dist_em) && !avisados.has(chave)) { avisados.add(chave); push('rd_recebi', { cliente_id: t.cliente_id }); }
+      /* devolvido pelo consultor, ou reativado por quem lidera os SDRs */
+      const ch3 = t.cliente_id + 'v' + t.dist_em;
+      if (t.sdr_id === eu.id && !t.recebido_em && !t.dist_para && t.dist_em && t.dist_por !== eu.id && t.fase === 'sdr' && agora(t.dist_em) && !avisados.has(ch3)) { avisados.add(ch3); push('rd_devolvido', { cliente_id: t.cliente_id }); }
       const ch2 = t.cliente_id + 'd' + t.mudou_em;
-      if ((p.eventType === 'INSERT' && !t.recebido_em) && t.mudou_por !== eu.id && agora(t.mudou_em) && (eu.papel === 'gestor' || eu.master) && !avisados.has(ch2)) { avisados.add(ch2); push('rd_distribuir', { cliente_id: t.cliente_id }); }
+      if ((p.eventType === 'INSERT' && !t.recebido_em && !t.sdr_id) && t.mudou_por !== eu.id && agora(t.mudou_em) && (eu.papel === 'gestor' || eu.master) && !avisados.has(ch2)) { avisados.add(ch2); push('rd_distribuir', { cliente_id: t.cliente_id }); }
     })
     .subscribe();
 }
@@ -141,7 +145,7 @@ function pararTempoReal() { if (canal && sb) sb.removeChannel(canal); if (canalR
 const UUID = /^[0-9a-f-]{36}$/i;
 const semRd = e => /rd_[a-z]+|documentos|ajustes/.test(e || '') && /schema cache|does not exist|could not find/i.test(e);
 const rpc = async (fn, args) => { const r = await ok(sb.rpc(fn, args)); return semRd(r.erro) ? { erro: 'A base ainda não tem o RD.', sem_rd: true } : r; };
-const CARTAO = 'cliente_id,fase,fase_max,etapa,ordem_max,retorno_em,motivo,dados,feitos,pulos,sdr_id,sdr_pessoa,entrou_em,recebido_em,fechado_em,mudou_em,etapa_em,cliente:clientes!inner(id,codigo,nome,contato,cnpj,email,telefone,operadora,plano,docs:documentos(count),consultor:perfis!clientes_consultor_id_fkey(id,nome,membro))';
+const CARTAO = 'cliente_id,fase,fase_max,etapa,ordem_max,retorno_em,motivo,dados,feitos,pulos,sdr_id,sdr_pessoa,entrou_em,recebido_em,dist_em,fechado_em,mudou_em,etapa_em,cliente:clientes!inner(id,codigo,nome,contato,cnpj,email,telefone,operadora,plano,docs:documentos(count),consultor:perfis!clientes_consultor_id_fkey(id,nome,membro))';
 /* a coluna do cartão: Retorno vira longo (mais de 30 dias), curto ou, no dia, Ligação. Anda sozinha com o calendário */
 const coluna = c => {
   if (c.fase !== 'retorno') return c.fase; if (!c.retorno_em) return 'ligacao';
@@ -196,6 +200,8 @@ const rd = {
   rdCadastrar: (p) => rpc('rd_cadastrar', { p }),
   rdMover: (id, m) => rpc('rd_mover', { p_cliente: id, p_etapa: m.etapa || null, p_retorno: m.retorno || null, p_texto: m.texto || null, p_tipo: m.tipo || 'nota' }),
   rdDistribuir: (id, quem) => rpc('rd_distribuir', { p_cliente: id, p_consultor: quem }),
+  rdDevolver: (id, m) => rpc('rd_devolver', { p_cliente: id, p_motivo: m }), rdReativar: (id, quem) => rpc('rd_reativar', { p_cliente: id, p_pessoa: quem }), sdrAcompanha: () => rpc('sdr_acompanha'),
+  feriadosLista: () => rpc('feriados_lista'), feriadoSalvar: (d, n, t) => rpc('feriado_salvar', { p_dia: d, p_nome: n || '', p_trabalha: !!t }), feriadoApagar: (d) => rpc('feriado_apagar', { p_dia: d }),
   rdDeclinar: (id, motivo) => rpc('rd_declinar', { p_cliente: id, p_motivo: motivo }),
   rdReabrir: (id) => rpc('rd_reabrir', { p_cliente: id }),
   rdGanhar: (id) => rpc('rd_ganhar', { p_cliente: id }),

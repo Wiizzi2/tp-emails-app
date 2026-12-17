@@ -1,4 +1,0 @@
-Ecossistema TP 2.10.0
-1. Supabase: SQL Editor, modo Database, rode supabase/15_vendas_ganhos.sql (pode rodar mais de uma vez). Os valores das custas entram em Pagar > Regras.
-2. GitHub: Actions, release, Run workflow.
-O que muda: Concluir venda (Implantação para Carteira), comprovante do 1º boleto, custas do advogado calculadas, cancelamento depois da venda e a página Ganhos. É preciso atualizar o programa para levar clientes à Carteira.

@@ -256,7 +256,8 @@ function avisar(tipo, dados) {
   win.webContents.send('tp:evento', tipo, dados);
   if (mail && !/^rd_/.test(tipo)) mail.webContents.send('tp:evento', tipo, dados);
   if (tipo === 'sessao' && !dados) { prontos.clear(); soltos.clear(); anexo = null; irPara('inicio'); fecharMail(); }
-  if (tipo === 'rd_recebi') notificar('Novo cliente para você', 'O gestor entregou um cliente. Abra o RD para falar com ele.', 'abrir_rd');
+  if (tipo === 'rd_recebi') notificar('Novo cliente para você', 'Um cliente foi entregue para você. Abra o RD para falar com ele.', 'abrir_rd');
+  if (tipo === 'rd_devolvido') notificar('Cliente voltou para você', 'Abra o RD para ver o motivo e enviar de novo.', 'abrir_rd');
   if (tipo === 'rd_distribuir') notificar('Cliente para distribuir', 'Um cliente qualificado espera um consultor.', 'abrir_rd', true);
   if (tipo === 'recado') {
     irPara('email');

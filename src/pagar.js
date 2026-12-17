@@ -10,9 +10,9 @@ const PAG = (() => {
   const reais = v => { let x = String(v == null ? '' : v).replace(/[^\d.,]/g, ''); x = x.includes(',') ? x.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(x) ? x.replace(/\./g, '') : x; return parseFloat(x) || 0; };
   const mensal = d => reais((d = d || {}).valor || (d.proposta || {}).vl || ((d.opcoes || []).length === 1 ? d.opcoes[0].vl : ''));
   /* o mês dividido pelos dias de pagamento. O último período vai até o fim do mês. Se cair em fim de semana ou feriado, paga no dia útil anterior */
-  function periodos(a, m, dias, fer) {
+  function periodos(a, m, dias, fer, bancos) {
     const ult = new Date(Date.UTC(a, m + 1, 0)).getUTCDate(), l = [...new Set(dias.map(d => Math.min(d, ult)))].sort((x, y) => x - y);
-    return l.map((d, i) => { let v = iso(a, m, d); while (!util(v, fer)) v = mais(v, -1); return { ini: iso(a, m, i ? l[i - 1] + 1 : 1), fim: i === l.length - 1 ? iso(a, m, ult) : iso(a, m, d), vence: v, i, n: l.length }; });
+    return l.map((d, i) => { let v = iso(a, m, d); while (!util(v, bancos || fer)) v = mais(v, -1); return { ini: iso(a, m, i ? l[i - 1] + 1 : 1), fim: i === l.length - 1 ? iso(a, m, ult) : iso(a, m, d), vence: v, i, n: l.length }; });
   }
   const faixa = (v, g) => v <= num(g.limites[0]) ? 0 : v <= num(g.limites[1]) ? 1 : 2;
   function bonus(p, c, g) {
@@ -35,7 +35,7 @@ const PAG = (() => {
     let [a, m] = p.inicio.split('-').map(Number); m--;
     for (let k = 0; k < 240 && iso(a, m, 1) <= hoje; k++, m++) {
       if (m > 11) { m = 0; a++; }
-      for (const per of periodos(a, m, g.dias, fer)) {
+      for (const per of periodos(a, m, g.dias, fer, q.bancos)) {
         if (per.ini > hoje || per.fim < p.inicio) continue; let ini = per.ini; const dentro = pagos.filter(x => x.ini <= per.fim && x.fim >= per.ini).map(x => x.fim).sort().pop();
         if (dentro) { if (dentro >= per.fim) continue; ini = mais(dentro, 1); } const de = ini < p.inicio ? p.inicio : ini, saiu = !!fim && fim < per.fim, fora = !!fim && fim < de;
         const ch = uteis(per.ini, per.fim, fer), dc = fora ? 0 : uteis(de, saiu ? fim : per.fim, fer), aj = meus.find(x => x.ini === ini && !x.pago_em) || {}, du = aj.dias == null ? dc : aj.dias, parte = per.i === per.n - 1 ? cent(num(p.fixo) - cent(num(p.fixo) / per.n) * (per.n - 1)) : cent(num(p.fixo) / per.n);
