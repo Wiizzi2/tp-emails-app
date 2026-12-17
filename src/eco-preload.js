@@ -2,7 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 /* tela do Ecossistema: só funções; nada de chave ou sessão chega à página */
 const sys = {};
-for (const n of ['sessao','entrar','sair','esqueci','trocarSenha','pendentes','equipe','nota','rdLista','rdEventos','rdCadastrar','rdMover','rdDistribuir','rdDeclinar','rdReabrir','rdGanhar','rdPular','rdFase','conversas','abrirConversa','mensagens','enviarMensagem','marcarLidas','rdRetorno','clientesLista','docLista','docEnviar','docApagar','ajustes','ajustesSalvar','fila','cliente','iniciarTarefa','concluirTarefa','notas','addNota','mudarUrgencia','pausarDemanda','retomarDemanda','abrirDemanda','demandas','rdSalvar','rdExcluir','rdEquipe','rdEquipeSalvar','pagQuadro','pagRegras','pagPessoa','pagAjustar','pagPagar','pagDesfazer','pagCustas','sdrLista','rdSdr'])
+for (const n of ['sessao','entrar','sair','esqueci','trocarSenha','pendentes','equipe','nota','rdLista','rdEventos','rdCadastrar','rdMover','rdDistribuir','rdDeclinar','rdReabrir','rdGanhar','rdPular','rdFase','conversas','abrirConversa','mensagens','enviarMensagem','marcarLidas','rdRetorno','clientesLista','docLista','docEnviar','docApagar','ajustes','ajustesSalvar','fila','cliente','iniciarTarefa','concluirTarefa','notas','addNota','mudarUrgencia','pausarDemanda','retomarDemanda','abrirDemanda','demandas','rdSalvar','rdExcluir','rdEquipe','rdEquipeSalvar','pagQuadro','pagRegras','pagPessoa','pagAjustar','pagPagar','pagDesfazer','pagCustas','pagFoto','sdrFotos','sdrLista','rdSdr'])
   sys[n] = (...a) => ipcRenderer.invoke('sys:' + n, ...a);
 contextBridge.exposeInMainWorld('tpSys', sys);
 contextBridge.exposeInMainWorld('tpEco', {

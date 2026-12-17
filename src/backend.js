@@ -240,6 +240,8 @@ const rd = {
   pagRegras: (p) => rpc('pag_regras_salvar', { p }),
   pagPessoa: (p) => rpc('pag_pessoa_salvar', { p }),
   pagAjustar: (id, ini, dias, extras) => rpc('pag_ajustar', { p_pessoa: id, p_ini: ini, p_dias: dias == null ? null : dias | 0, p_extras: extras || [] }),
+  pagFoto: (id, foto) => rpc('pag_foto', { p_pessoa: id, p_foto: foto || null }),
+  sdrFotos: () => rpc('sdr_fotos'),
   pagCustas: (id, total, paga) => rpc('pag_custas_salvar', { p_cliente: id, p_total: total, p_paga: paga }),
   /* o comprovante sobe antes; se a base recusar o pagamento, ele é apagado */
   pagPagar: async (x, nome, bytes) => {

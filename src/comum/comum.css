@@ -21,3 +21,6 @@ box-shadow:inset 0 1px 0 rgba(255,255,255,.26),inset 0 0 0 1px rgba(255,255,255,
 
 /* etapas do funil novo: cada coluna com a sua cor */
 [data-e=leads]{--g:var(--e-novo);--t:#04222B}[data-e=sdr]{--g:linear-gradient(150deg,#A9C4FF,#6F95F2);--t:#081B45}[data-e=ligacao]{--g:var(--e-contato);--t:#fff}[data-e=curto]{--g:linear-gradient(150deg,#FFA3C4,#F0629A);--t:#3D0219}[data-e=longo]{--g:var(--e-distribuir);--t:#fff}[data-e=followup]{--g:var(--e-fechamento);--t:#321000}[data-e=documentacao]{--g:var(--e-estudo);--t:#04241E}[data-e=emissao]{--g:linear-gradient(150deg,#9AD8FF,#35A6F5);--t:#04213D}[data-e=implantacao]{--g:linear-gradient(150deg,#D2EE7C,#97C22B);--t:#1F2B00}
+
+#dicaCampo{position:fixed;z-index:60;max-width:310px;padding:8px 12px;border-radius:11px;background:#FFCC4D;color:#3A2500;font:600 13.5px/1.3 Figtree,sans-serif;box-shadow:0 12px 26px -12px #000;pointer-events:none;opacity:0;transform:translateY(-3px);transition:opacity .14s ease,transform .14s ease}#dicaCampo.on{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){#dicaCampo{transition:none}}

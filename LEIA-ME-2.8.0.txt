@@ -1,4 +1,0 @@
-Ecossistema TP 2.8.0
-1. Supabase: SQL Editor, modo Database, rode supabase/13_vendas_comprovante.sql (pode rodar mais de uma vez). Os valores entram pelo programa, em Pagar > Regras.
-2. GitHub: Actions, release, Run workflow.
-O que muda: time de vendas em Pagamentos, custas do advogado por venda, comprovante obrigatório para confirmar e tela nova. Quem estiver na 2.7 precisa atualizar para confirmar pagamentos.
