@@ -1,6 +1,6 @@
 {
   "name": "tp-emails",
-  "version": "2.6.1",
+  "version": "2.6.2",
   "description": "Ecossistema TP: RD e E-mails da TP Consultoria",
   "main": "src/main.js",
   "scripts": {
