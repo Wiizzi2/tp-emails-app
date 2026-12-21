@@ -26,33 +26,35 @@ function criarCentral({ url, usuario, senha, fetch = globalThis.fetch, permitir 
   const campos = (obj) => ({ fields: obj.map(([attribute, value]) => ({ attribute, value: String(value) })) });
   const dyn = (tipo, id) => `/asterisk/config/dynamic/res_pjsip/${tipo}/${encodeURIComponent(id)}`;
 
-  function camposEndpoint(ramal, did) {
+  function camposEndpoint(ramal, did, dono) {
     return [
       ['transport', 'transport-ws'], ['context', 'ramais'], ['disallow', 'all'], ['allow', 'ulaw,alaw'],
       ['auth', ramal], ['aors', ramal], ['webrtc', webrtc ? 'yes' : 'no'],
       ['callerid', `<${ramal}>`], ['allow_transfer', 'no'], ['allow_subscribe', 'no'],
       ['deny', '0.0.0.0/0'], ['permit', permitir],
-      ['set_var', `TP_DID=${did || ''}`], ['set_var', `TP_RAMAL=${ramal}`],
+      ['set_var', `TP_DID=${did || ''}`], ['set_var', `TP_RAMAL=${ramal}`], ['set_var', `TP_DONO=${dono || ''}`],
     ];
   }
 
   // o Asterisk devolve cada set_var como atributo com o nome da variável
-  const didDe = (f) => { const v = (f || []).find((x) => x.attribute === 'TP_DID'); return v ? (v.value || null) : null; };
-  async function recriarEndpoint(ramal, did) {
+  const varDe = (f, nome) => { const v = (f || []).find((x) => x.attribute === nome); return v ? (v.value || null) : null; };
+  const didDe = (f) => varDe(f, 'TP_DID');
+  const donoDe = (f) => varDe(f, 'TP_DONO');
+  async function recriarEndpoint(ramal, did, dono) {
     await ari('DELETE', dyn('endpoint', ramal), null, { aceitar404: true });
-    await ari('PUT', dyn('endpoint', ramal), campos(camposEndpoint(ramal, did)));
+    await ari('PUT', dyn('endpoint', ramal), campos(camposEndpoint(ramal, did, dono)));
   }
 
   return {
-    async criarRamal({ ramal, senha: s, did }) {
+    async criarRamal({ ramal, senha: s, did, dono }) {
       if (!RAMAL_OK.test(ramal)) throw new Error('ramal inválido');
       await ari('PUT', dyn('auth', ramal), campos([['auth_type', 'userpass'], ['username', ramal], ['password', s]]));
       await ari('PUT', dyn('aor', ramal), campos([['max_contacts', 1], ['remove_existing', 'yes'], ['qualify_frequency', 0]]));
       // PUT por cima de um endpoint que já existe falha (o Asterisk devolve cada set_var como opção e recusa):
       // se já existe com o mesmo DID, fica; com outro DID, apaga e cria de novo
       const atual = await ari('GET', dyn('endpoint', ramal), null, { aceitar404: true });
-      if (!atual) return ari('PUT', dyn('endpoint', ramal), campos(camposEndpoint(ramal, did)));
-      if (didDe(atual) !== (did || null)) await recriarEndpoint(ramal, did);
+      if (!atual) return ari('PUT', dyn('endpoint', ramal), campos(camposEndpoint(ramal, did, dono)));
+      if (didDe(atual) !== (did || null) || donoDe(atual) !== (dono || null)) await recriarEndpoint(ramal, did, dono);
     },
     // primeiro a senha (ninguém entra de novo), depois derruba as ligações e apaga o resto
     async removerRamal(ramal) {
@@ -70,7 +72,11 @@ function criarCentral({ url, usuario, senha, fetch = globalThis.fetch, permitir 
     async didDo(ramal) {
       return didDe((await ari('GET', dyn('endpoint', ramal), null, { aceitar404: true })) || []);
     },
-    async trocarDid(ramal, did) { await recriarEndpoint(ramal, did); },
+    // dono (id do perfil) guardado no endpoint: ramal passado para outra pessoa não vale com a senha da anterior
+    async donoDo(ramal) {
+      return donoDe((await ari('GET', dyn('endpoint', ramal), null, { aceitar404: true })) || []);
+    },
+    async trocarDid(ramal, did, dono) { await recriarEndpoint(ramal, did, dono); },
     async limite(n) { await ari('POST', `/asterisk/variable?variable=MAX_CANAIS&value=${encodeURIComponent(String(n))}`); },
     // ids de ligação (TP_LIGACAO) com canal vivo agora
     // ids de ligação (TP_LIGACAO) com canal vivo agora. Se algum canal não responder, falha inteira:

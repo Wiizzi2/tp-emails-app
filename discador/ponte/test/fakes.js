@@ -74,14 +74,15 @@ function fakeCentral() {
     ramaisCriados: new Map(),   // ramal -> { senha, did }
     canais: new Map(),          // id do canal -> ramal
     desligados: [], removidos: [], limites: [],
-    async criarRamal({ ramal, senha, did }) { c.ramaisCriados.set(ramal, { senha, did }); },
+    async criarRamal({ ramal, senha, did, dono }) { c.ramaisCriados.set(ramal, { senha, did, dono: dono ?? null }); },
     async removerRamal(ramal) {
       for (const [id, r] of c.canais) if (r === ramal) { c.canais.delete(id); c.desligados.push(id); }
       c.ramaisCriados.delete(ramal); c.removidos.push(ramal);
     },
     async ramais() { return [...c.ramaisCriados.keys()]; },
     async didDo(ramal) { return c.ramaisCriados.get(ramal)?.did ?? null; },
-    async trocarDid(ramal, did) { c.ramaisCriados.get(ramal).did = did; },
+    async donoDo(ramal) { return c.ramaisCriados.get(ramal)?.dono ?? null; },
+    async trocarDid(ramal, did, dono) { const r = c.ramaisCriados.get(ramal); r.did = did; if (dono !== undefined) r.dono = dono; },
     async limite(n) { c.limites.push(n); },
     async canaisVivos() { return []; },
   };

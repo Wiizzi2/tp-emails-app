@@ -6,3 +6,5 @@ TRONCO_FORMATO=${TRONCO_FORMATO}
 MAX_CANAIS=0
 ; rota de entrada: serviço interno da ponte (nunca exposto)
 ROTA=${ROTA_URL}
+; grupo de reserva da entrada, no formato do Dial (PJSIP/201&PJSIP/202): toca quando a ponte não responde /rota. Vazio = a ligação cai
+COMERCIAL_RESERVA=${COMERCIAL_RESERVA}

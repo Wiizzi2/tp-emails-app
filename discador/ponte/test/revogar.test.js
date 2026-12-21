@@ -11,8 +11,8 @@ function montar() {
   const base = fakeBase(); const central = fakeCentral();
   base.perfis.set('u-ana', { id: 'u-ana', ativo: true, ramal: '201', did: '+551130000001', papel: 'consultor' });
   base.perfis.set('u-bia', { id: 'u-bia', ativo: true, ramal: '202', did: '+551130000002', papel: 'sdr' });
-  central.ramaisCriados.set('201', { senha: 'a', did: '+551130000001' });
-  central.ramaisCriados.set('202', { senha: 'b', did: '+551130000002' });
+  central.ramaisCriados.set('201', { senha: 'a', did: '+551130000001', dono: 'u-ana' });
+  central.ramaisCriados.set('202', { senha: 'b', did: '+551130000002', dono: 'u-bia' });
   central.canais.set('canal-ana', '201');
   const p = criarPonte({ base, central, cfg });
   return { base, central, p };
@@ -57,4 +57,24 @@ test('sincronizar: se a base falhar, não apaga ninguém por engano', async () =
   base.perfisComRamal = async () => { throw new Error('rede'); };
   await assert.rejects(p.sincronizar());
   assert.equal(central.ramaisCriados.size, 2);
+});
+
+test('sincronizar: ramal passado para outra pessoa derruba a senha da anterior (I1)', async () => {
+  const { base, central, p } = montar();
+  // o Master troca o 201 de Ana para Caio; Ana ainda tem a senha 'a' registrada
+  base.perfis.set('u-ana', { ...base.perfis.get('u-ana'), ramal: null });
+  base.perfis.set('u-caio', { id: 'u-caio', ativo: true, ramal: '201', did: '+551130000001', papel: 'consultor' });
+  await p.sincronizar();
+  assert.equal(central.ramaisCriados.has('201'), false, 'endpoint e senha da Ana saíram');
+  assert.deepEqual(central.desligados, ['canal-ana'], 'ligação da Ana caiu');
+  assert.ok(central.removidos.includes('201'));
+});
+
+test('sincronizar: mesmo dono não é recriado; endpoint sem dono registrado é tratado como dono diferente', async () => {
+  const { central, p } = montar();
+  await p.sincronizar();
+  assert.equal(central.removidos.length, 0);
+  central.ramaisCriados.set('202', { senha: 'b', did: '+551130000002' });
+  await p.sincronizar();
+  assert.deepEqual(central.removidos, ['202']);
 });

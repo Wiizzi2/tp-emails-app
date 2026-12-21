@@ -13,6 +13,7 @@ const crypto = require('node:crypto');
 const { criarCentral, criarRastreador, RAMAL_OK, UUID } = require('./asterisk');
 const grav = require('./gravacoes');
 
+const RESERVA = 'RESERVA'; // marcador: a ponte não conseguiu montar a rota; o plano de discagem disca COMERCIAL_RESERVA
 const COMERCIAL = ['consultor', 'gestor', 'sdr'];
 const ALFABETO = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 const senha24 = () => Array.from({ length: 24 }, () => ALFABETO[crypto.randomInt(ALFABETO.length)]).join('');
@@ -76,8 +77,10 @@ function criarPonte({ base, central, cfg, agora = () => new Date(), log = () => 
     for (const r of await central.ramais()) {
       const p = validos.get(r);
       if (!p) { log(`ramal ${r} sem dono ativo: removido`); await central.removerRamal(r); continue; }
+      // outro dono (ou endpoint sem dono registrado): cai o ramal; a pessoa nova pede /credencial e recebe senha nova
+      if ((await central.donoDo(r)) !== p.id) { log(`ramal ${r} mudou de dono: removido`); await central.removerRamal(r); continue; }
       const did = await central.didDo(r);
-      if ((did || null) !== (p.did || null)) await central.trocarDid(r, p.did || null);
+      if ((did || null) !== (p.did || null)) await central.trocarDid(r, p.did || null, p.id);
     }
     await central.limite(validos.size);
   });
@@ -94,7 +97,9 @@ function criarPonte({ base, central, cfg, agora = () => new Date(), log = () => 
     if (!p.ramal || !RAMAL_OK.test(p.ramal)) return json(res, 403, { erro: 'Você ainda não tem ramal. Peça ao Master em Acessos.' });
     const senha = gerarSenha();
     await emFila(async () => {
-      await central.criarRamal({ ramal: p.ramal, senha, did: p.did || null });
+      const antes = await central.donoDo(p.ramal);
+      if (antes && antes !== p.id) await central.removerRamal(p.ramal); // ramal que era de outra pessoa: derruba tudo dela
+      await central.criarRamal({ ramal: p.ramal, senha, did: p.did || null, dono: p.id });
       const n = ativosComRamal(await base.perfisComRamal()).length;
       await central.limite(n);
     });
@@ -214,7 +219,7 @@ function criarPonte({ base, central, cfg, agora = () => new Date(), log = () => 
       res.writeHead(404); res.end();
     } catch (e) {
       log('rota: ' + e.message);
-      res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('||'); // sem rota: o Asterisk desliga
+      res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end(RESERVA); // sem rota: o dialplan disca o grupo de reserva
     }
   }
 

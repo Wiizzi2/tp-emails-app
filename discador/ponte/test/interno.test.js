@@ -59,3 +59,11 @@ test('entrada: DID sem dono fica com o primeiro ramal da rota; sem ninguém, res
     assert.equal(await m.get('/entrada?did=1199999999&de=11987654321&r=||'), '');
   } finally { await m.s.fechar(); }
 });
+
+test('rota: se a base falha, a ponte responde RESERVA (o plano de discagem toca o grupo de reserva), nunca "||" (I2)', async () => {
+  const m = await montar();
+  try {
+    m.base.perfisComRamal = async () => { throw new Error('rede'); };
+    assert.equal(await m.get('/rota?did=%2B551130000001&de=%2B5511987654321'), 'RESERVA');
+  } finally { await m.s.fechar(); }
+});

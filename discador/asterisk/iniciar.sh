@@ -6,8 +6,8 @@ for v in IP_PUBLICO TRONCO_HOST TRONCO_PORTA TRONCO_USUARIO TRONCO_SENHA TRONCO_
   eval "x=\${$v:-}"; [ -n "$x" ] || falta="$falta $v"
 done
 [ -z "$falta" ] || { echo "Faltam no .env:$falta" >&2; exit 1; }
-VARS='${IP_PUBLICO} ${TRONCO_HOST} ${TRONCO_PORTA} ${TRONCO_USUARIO} ${TRONCO_SENHA} ${TRONCO_CODECS} ${ARI_USER} ${ARI_SENHA} ${TRONCO_FORMATO} ${ROTA_URL}'
-export TRONCO_FORMATO="${TRONCO_FORMATO:-nacional}" ROTA_URL="${ROTA_URL:-http://127.0.0.1:3001}"
+VARS='${IP_PUBLICO} ${TRONCO_HOST} ${TRONCO_PORTA} ${TRONCO_USUARIO} ${TRONCO_SENHA} ${TRONCO_CODECS} ${ARI_USER} ${ARI_SENHA} ${TRONCO_FORMATO} ${ROTA_URL} ${COMERCIAL_RESERVA}'
+export COMERCIAL_RESERVA="${COMERCIAL_RESERVA:-}" TRONCO_FORMATO="${TRONCO_FORMATO:-nacional}" ROTA_URL="${ROTA_URL:-http://127.0.0.1:3001}"
 D=/etc/asterisk; M=/opt/tp
 envsubst "$VARS" < $M/pjsip.conf.tpl > $D/pjsip.conf
 if [ "${TRONCO_REGISTRO:-nao}" = "sim" ]; then envsubst "$VARS" < $M/pjsip-registro.conf.tpl >> $D/pjsip.conf; fi

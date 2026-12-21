@@ -52,7 +52,7 @@ test('credencial: perfil ativo recebe ramal, senha de 24 caracteres e wss; a sen
     assert.equal(c.ramal, '201');
     assert.equal(c.wss, cfg.wss);
     assert.match(c.senha, /^[A-Za-z0-9]{24}$/);
-    assert.deepEqual(central.ramaisCriados.get('201'), { senha: c.senha, did: '+551130000001' });
+    assert.deepEqual(central.ramaisCriados.get('201'), { senha: c.senha, did: '+551130000001', dono: 'u-ana' });
     const c2 = await (await pedir('jwt-ana')).json();
     assert.notEqual(c2.senha, c.senha);
     assert.equal(central.ramaisCriados.get('201').senha, c2.senha);
@@ -75,5 +75,22 @@ test('credencial: OPTIONS responde CORS sem pedir login', async () => {
     const r = await fetch(s.url + '/credencial', { method: 'OPTIONS' });
     assert.equal(r.status, 204);
     assert.match(r.headers.get('access-control-allow-headers'), /authorization/i);
+  } finally { await s.fechar(); }
+});
+
+test('credencial: pessoa nova no mesmo ramal recebe senha nova e a senha da anterior deixa de existir (I1)', async () => {
+  const { base, central, s, pedir } = await montar();
+  try {
+    const a = await (await pedir('jwt-ana')).json();
+    assert.equal(central.ramaisCriados.get('201').dono, 'u-ana');
+    // Master passa o 201 para Cris
+    base.perfis.set('u-ana', { ...base.perfis.get('u-ana'), ramal: null });
+    base.perfis.set('u-cris', { ...base.perfis.get('u-cris'), ramal: '201', did: '+551130000001', papel: 'consultor' });
+    const c = await (await pedir('jwt-cris')).json();
+    assert.notEqual(c.senha, a.senha);
+    const r = central.ramaisCriados.get('201');
+    assert.equal(r.senha, c.senha);
+    assert.equal(r.dono, 'u-cris');
+    assert.ok(central.removidos.includes('201'), 'o ramal da anterior foi removido antes de criar');
   } finally { await s.fechar(); }
 });

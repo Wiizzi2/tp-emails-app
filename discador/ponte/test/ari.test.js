@@ -17,7 +17,7 @@ function fetchFalso(respostas = {}) {
 test('ARI: criar ramal grava auth, aor e endpoint WebRTC, só aceitando SIP do proxy local', async () => {
   const fetch = fetchFalso({ 'GET /ari/asterisk/config/dynamic/res_pjsip/endpoint/201': { status: 404, json: { message: 'not found' } } });
   const c = criarCentral({ url: 'http://127.0.0.1:8088', usuario: 'ponte', senha: 's3', fetch, permitir: '127.0.0.1/32' });
-  await c.criarRamal({ ramal: '201', senha: 'SENHA24', did: '+551130000001' });
+  await c.criarRamal({ ramal: '201', senha: 'SENHA24', did: '+551130000001', dono: 'u-ana' });
   assert.deepEqual(fetch.pedidos.map((p) => p.chave), [
     'PUT /ari/asterisk/config/dynamic/res_pjsip/auth/201',
     'PUT /ari/asterisk/config/dynamic/res_pjsip/aor/201',
@@ -32,7 +32,7 @@ test('ARI: criar ramal grava auth, aor e endpoint WebRTC, só aceitando SIP do p
   assert.equal(e.webrtc, 'yes'); assert.equal(e.auth, '201'); assert.equal(e.aors, '201'); assert.equal(e.context, 'ramais');
   assert.equal(e.deny, '0.0.0.0/0'); assert.equal(e.permit, '127.0.0.1/32');
   const sv = fetch.pedidos[3].corpo.fields.filter((x) => x.attribute === 'set_var').map((x) => x.value);
-  assert.deepEqual(sv, ['TP_DID=+551130000001', 'TP_RAMAL=201']);
+  assert.deepEqual(sv, ['TP_DID=+551130000001', 'TP_RAMAL=201', 'TP_DONO=u-ana']);
   assert.equal(e.allow_transfer, 'no');
 });
 
@@ -52,7 +52,7 @@ test('ARI: DID diferente no endpoint que já existe: apaga e cria de novo', asyn
   const atual = [{ attribute: 'TP_DID', value: '+551130000001' }];
   const fetch = fetchFalso({ 'GET /ari/asterisk/config/dynamic/res_pjsip/endpoint/201': { status: 200, json: atual } });
   const c = criarCentral({ url: 'http://127.0.0.1:8088', usuario: 'p', senha: 's', fetch });
-  await c.trocarDid('201', '+551130000009');
+  await c.trocarDid('201', '+551130000009', 'u-ana');
   assert.deepEqual(fetch.pedidos.map((p) => p.chave), [
     'DELETE /ari/asterisk/config/dynamic/res_pjsip/endpoint/201',
     'PUT /ari/asterisk/config/dynamic/res_pjsip/endpoint/201',
@@ -102,4 +102,16 @@ test('ARI: canaisVivos falha (não devolve lista parcial) se algum canal não re
   });
   const c = criarCentral({ url: 'http://127.0.0.1:8088', usuario: 'p', senha: 's', fetch });
   await assert.rejects(c.canaisVivos());
+});
+
+test('ARI: o endpoint guarda TP_DONO e donoDo lê de volta; dono diferente recria o endpoint (I1)', async () => {
+  const atual = [{ attribute: 'TP_DID', value: '+551130000001' }, { attribute: 'TP_DONO', value: 'u-ana' }];
+  const fetch = fetchFalso({ 'GET /ari/asterisk/config/dynamic/res_pjsip/endpoint/201': { status: 200, json: atual } });
+  const c = criarCentral({ url: 'http://127.0.0.1:8088', usuario: 'p', senha: 's', fetch });
+  assert.equal(await c.donoDo('201'), 'u-ana');
+  await c.criarRamal({ ramal: '201', senha: 'x'.repeat(24), did: '+551130000001', dono: 'u-bia' });
+  const chaves = fetch.pedidos.map((p) => p.chave);
+  assert.ok(chaves.includes('DELETE /ari/asterisk/config/dynamic/res_pjsip/endpoint/201'));
+  const put = fetch.pedidos.filter((p) => p.chave === 'PUT /ari/asterisk/config/dynamic/res_pjsip/endpoint/201').pop();
+  assert.ok(put.corpo.fields.some((x) => x.attribute === 'set_var' && x.value === 'TP_DONO=u-bia'));
 });
