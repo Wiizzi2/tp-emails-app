@@ -7,6 +7,12 @@ const XLSX = require('xlsx');
 
 const LIMITE_LINHAS = 20000;
 const MSG_LIMITE = 'A planilha passa de 20.000 linhas. Divida em partes.';
+const MSG_TAMANHO = 'A planilha passa de 30 MB. Divida em partes.';
+const MSG_COLUNAS = 'A planilha tem mais de 200 colunas.';
+const MSG_ASPA = 'A planilha tem uma aspa sem fechar. Confira o arquivo.';
+const MSG_ILEGIVEL = 'Não foi possível ler a planilha. Salve de novo em Excel ou CSV e tente outra vez.';
+const LIMITE_BYTES = 30 * 1024 * 1024;
+const LIMITE_COLUNAS = 200;
 
 function decodificarCsv(buf) {
   let texto;
@@ -39,19 +45,28 @@ function analisarCsv(texto, sep) {
   let linha = [];
   let aspas = false;
   const n = texto.length;
-  const fechaLinha = () => { linha.push(campo); campo = ''; linhas.push(linha); linha = []; };
+  let nao_vazias = 0;
+  const fechaLinha = () => {
+    linha.push(campo); campo = '';
+    if (linha.some((c) => c.trim() !== '')) {
+      // cabeçalho + 20.000 linhas de dados: ao passar disso, para de ler
+      if (++nao_vazias > LIMITE_LINHAS + 1) throw new Error(MSG_LIMITE);
+    }
+    linhas.push(linha); linha = [];
+  };
   for (let i = 0; i < n; i++) {
     const c = texto[i];
     if (aspas) {
       if (c === '"') {
         if (texto[i + 1] === '"') { campo += '"'; i++; } else aspas = false;
       } else campo += c;
-    } else if (c === '"') aspas = true;
+    } else if (c === '"' && campo === '') aspas = true;
     else if (c === sep) { linha.push(campo); campo = ''; }
     else if (c === '\r') { if (texto[i + 1] === '\n') i++; fechaLinha(); }
     else if (c === '\n') fechaLinha();
     else campo += c;
   }
+  if (aspas) throw new Error(MSG_ASPA);
   if (campo !== '' || linha.length) fechaLinha();
   return linhas;
 }
@@ -75,17 +90,28 @@ function celulaParaTexto(v) {
 }
 
 function lerXlsx(buffer) {
-  const wb = XLSX.read(buffer, { type: 'buffer', cellDates: true });
-  const aba = wb.SheetNames[0];
-  if (!aba) throw new Error('A planilha está vazia.');
-  const ws = wb.Sheets[aba];
+  const zip = buffer[0] === 0x50 && buffer[1] === 0x4b; // PK (.xlsx)
+  const ole = buffer[0] === 0xd0 && buffer[1] === 0xcf; // .xls (ou xlsx com senha)
+  if (!zip && !ole) throw new Error(MSG_ILEGIVEL);
+  let ws;
+  try {
+    const wb = XLSX.read(buffer, { type: 'buffer', cellDates: true });
+    ws = wb.Sheets[wb.SheetNames[0]];
+  } catch (_) {
+    throw new Error(MSG_ILEGIVEL);
+  }
+  if (!ws) throw new Error('A planilha está vazia.');
   if (ws['!ref']) {
     const r = XLSX.utils.decode_range(ws['!ref']);
-    // folga de 1 linha de cabeçalho; linhas em branco ainda são descartadas depois
+    if (r.e.c - r.s.c + 1 > LIMITE_COLUNAS) throw new Error(MSG_COLUNAS);
     if (r.e.r - r.s.r > LIMITE_LINHAS * 5) throw new Error(MSG_LIMITE);
   }
-  return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '', blankrows: false })
-    .map((l) => l.map(celulaParaTexto));
+  try {
+    return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '', blankrows: false })
+      .map((l) => l.map(celulaParaTexto));
+  } catch (_) {
+    throw new Error(MSG_ILEGIVEL);
+  }
 }
 
 function montarResultado(matriz) {
@@ -111,12 +137,14 @@ function montarResultado(matriz) {
 
 function lerPlanilha(buffer, nome) {
   if (!buffer || !buffer.length) throw new Error('A planilha está vazia.');
+  if (buffer.length > LIMITE_BYTES) throw new Error(MSG_TAMANHO);
   const ext = String(nome || '').toLowerCase().match(/\.([a-z0-9]+)$/);
   const tipo = ext ? ext[1] : '';
   let matriz;
   if (tipo === 'csv') {
     const texto = decodificarCsv(buffer);
     matriz = analisarCsv(texto, detectarSeparador(texto));
+    if (matriz.length && matriz[0].length > LIMITE_COLUNAS) throw new Error(MSG_COLUNAS);
   } else if (tipo === 'xlsx' || tipo === 'xls') {
     matriz = lerXlsx(buffer);
   } else {
