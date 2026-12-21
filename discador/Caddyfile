@@ -1,0 +1,17 @@
+# Só duas portas para a internet: 443 (ponte) e 8089 (WebRTC). O 80 só serve para o Let's Encrypt e redirecionar.
+{$DOMINIO} {
+	header -Server
+	reverse_proxy 127.0.0.1:3000
+}
+
+# wss://DOMINIO:8089/ws -> Asterisk. Qualquer outro caminho (o ARI, por exemplo) não passa.
+{$DOMINIO}:8089 {
+	header -Server
+	@ws path /ws
+	handle @ws {
+		reverse_proxy 127.0.0.1:8088
+	}
+	handle {
+		respond 404
+	}
+}

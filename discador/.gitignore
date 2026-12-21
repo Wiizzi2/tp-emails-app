@@ -1,0 +1,5 @@
+.env
+*.env
+!.env.exemplo
+ponte/node_modules/
+teste-e2e/saida/

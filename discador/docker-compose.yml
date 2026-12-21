@@ -1,0 +1,44 @@
+# Ecossistema TP · central (servidor em São Paulo)
+# Tudo em network_mode: host: o firewall do servidor (firewall.sh) vale para todos, sem portas abertas pelo Docker.
+# Segredos no .env ao lado deste arquivo (copie de .env.exemplo). O .env nunca vai para o GitHub.
+services:
+  asterisk:
+    build: ./asterisk
+    image: tp-asterisk:20
+    container_name: tp-asterisk
+    network_mode: host
+    restart: unless-stopped
+    env_file: .env
+    entrypoint: ["/bin/sh", "/opt/tp/iniciar.sh"]
+    volumes:
+      - ./asterisk:/opt/tp:ro
+      - /srv/tp/gravacoes:/gravacoes
+      - /srv/tp/log-asterisk:/var/log/asterisk
+
+  ponte:
+    build: ./ponte
+    container_name: tp-ponte
+    network_mode: host
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      GRAVACOES: /gravacoes
+      ARI_URL: http://127.0.0.1:8088
+      HOST: 127.0.0.1
+      HOST_INTERNO: 127.0.0.1
+    volumes:
+      - /srv/tp/gravacoes:/gravacoes
+      - /srv/tp/copia:/copia
+    depends_on:
+      - asterisk
+
+  # HTTPS da ponte (443) e WSS do WebRTC (8089), com certificado automático (Let's Encrypt)
+  caddy:
+    image: caddy:2-alpine
+    container_name: tp-caddy
+    network_mode: host
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - /srv/tp/caddy:/data

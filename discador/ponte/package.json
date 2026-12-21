@@ -1,0 +1,18 @@
+{
+  "name": "tp-ponte",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ecossistema TP: ponte entre a central (Asterisk/ARI) e o Supabase",
+  "main": "index.js",
+  "type": "commonjs",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test test"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
+    "ws": "^8.18.3"
+  }
+}

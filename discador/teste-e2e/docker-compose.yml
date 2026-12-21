@@ -1,0 +1,81 @@
+# Teste local da central (nunca no servidor). Rode com ./rodar.sh
+# central (nosso Asterisk, com os mesmos modelos de ../asterisk) + ponte (mesmo namespace de rede da central,
+# como no servidor) + operadora falsa (2º Asterisk) + telefone de teste (3º Asterisk, faz o papel do ramal).
+# A base é falsa: base-falsa.js no computador, traduzindo as chamadas do Supabase para o Postgres local com as migrações.
+name: tp-central-teste
+networks:
+  tp:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+services:
+  central:
+    build: ../asterisk
+    image: tp-asterisk:20
+    entrypoint: ["/bin/sh", "/opt/tp/iniciar.sh"]
+    networks: { tp: { ipv4_address: 172.30.0.10 } }
+    environment:
+      IP_PUBLICO: 172.30.0.10
+      TRONCO_HOST: 172.30.0.20
+      TRONCO_PORTA: "5060"
+      TRONCO_USUARIO: tp-teste
+      TRONCO_SENHA: senha-de-teste-do-tronco
+      TRONCO_CODECS: alaw,ulaw
+      TRONCO_FORMATO: nacional
+      ARI_USER: ponte
+      ARI_SENHA: senha-de-teste-do-ari
+    volumes:
+      - ../asterisk:/opt/tp:ro
+      - ./saida/gravacoes:/gravacoes
+  ponte:
+    # mesmo código do servidor, sem build (o build baixa do npm; aqui usamos o node_modules já instalado)
+    image: node:22-alpine
+    working_dir: /app
+    command: ["node", "index.js"]
+    network_mode: service:central
+    user: "1000:1000"
+    environment:
+      SUPABASE_URL: http://172.30.0.1:54321
+      SUPABASE_SERVICE_KEY: chave-secreta-de-teste
+      SUPABASE_ANON_KEY: chave-publica-de-teste
+      ARI_USER: ponte
+      ARI_SENHA: senha-de-teste-do-ari
+      ARI_URL: http://127.0.0.1:8088
+      HMAC_SEGREDO: segredo-de-teste-com-mais-de-32-caracteres
+      PUBLICO_URL: http://172.30.0.10:3000
+      WSS_URL: wss://central.teste:8089/ws
+      HOST: 0.0.0.0
+      GRAVACOES: /gravacoes
+      # no teste o "ramal" é um Asterisk por UDP no 172.30.0.30; no servidor: WebRTC vindo do Caddy (127.0.0.1)
+      RAMAL_PERMITIR: 172.30.0.30/32
+      RAMAL_WEBRTC: nao
+      SINCRONIZAR_S: "3"
+    volumes:
+      - ../ponte:/app:ro
+      - ./:/teste:ro
+      - ./saida/gravacoes:/gravacoes
+    depends_on: [central]
+  operadora:
+    image: andrius/asterisk:20
+    networks: { tp: { ipv4_address: 172.30.0.20 } }
+    volumes:
+      - ./operadora/pjsip.conf:/etc/asterisk/pjsip.conf:ro
+      - ./operadora/extensions.conf:/etc/asterisk/extensions.conf:ro
+      - ./saida/operadora:/saida
+  telefone:
+    image: andrius/asterisk:20
+    networks: { tp: { ipv4_address: 172.30.0.30 } }
+    volumes:
+      - ./telefone/extensions.conf:/etc/asterisk/extensions.conf:ro
+      - ./saida/telefone:/etc/asterisk/tp
+      - ./saida/fone:/saida
+    command: ["/bin/sh", "-c", "cp /etc/asterisk/tp/pjsip.conf /etc/asterisk/pjsip.conf 2>/dev/null; exec /usr/sbin/asterisk -f -n -U asterisk -p"]
+  # o mesmo Caddyfile do servidor, com DOMINIO=localhost (certificado interno do Caddy)
+  caddy:
+    image: caddy:2-alpine
+    network_mode: service:central
+    environment:
+      DOMINIO: localhost
+    volumes:
+      - ../Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on: [central]
