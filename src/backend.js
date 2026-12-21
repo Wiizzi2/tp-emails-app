@@ -320,9 +320,53 @@ const tel = {
   }
 };
 
+/* ---------- listas e painel do discador ---------- */
+/* a planilha é lida aqui, no processo principal; a página só recebe as colunas e 5 linhas de prévia */
+const planilhas = new Map();
+const lis = {
+  listaLerPlanilha: async (bytes, nome) => {
+    try {
+      const buf = Buffer.from(bytes || []);
+      const r = require('./discador/planilha').lerPlanilha(buf, String(nome || ''));
+      const token = require('crypto').randomUUID(); planilhas.set(token, r.linhas);
+      while (planilhas.size > 3) planilhas.delete(planilhas.keys().next().value);
+      return { dados: { token, colunas: r.colunas, total: r.linhas.length, previa: r.linhas.slice(0, 5) } };
+    } catch (e) { return { erro: String((e && e.message) || e) }; }
+  },
+  listaImportar: async (token, nome, mapa) => {
+    const linhas = planilhas.get(String(token || '')); if (!linhas) return { erro: 'A planilha saiu da memória. Solte o arquivo de novo.' };
+    const L = require('./discador/listas'); let prep; try { prep = L.prepararImportacao(linhas, mapa || {}); } catch (e) { return { erro: String((e && e.message) || e) }; }
+    const r = await ok(sb.rpc('lista_importar', { p_nome: String(nome || ''), p_linhas: prep.linhas }));
+    if (r.erro) return r;
+    planilhas.delete(String(token)); return { dados: L.relatorio(r.dados, prep) };
+  },
+  listaDescartar: async (token) => { planilhas.delete(String(token || '')); return { dados: true }; },
+  /* listas que eu vejo (a base filtra: as minhas, ou todas para o gestor e o Master), com quantos contatos e quantos já foram ligados */
+  listasLista: async () => {
+    const r = await ok(sb.from('listas').select('id,nome,criada_em,dono:perfis!listas_dono_fkey(id,nome,membro)').order('criada_em', { ascending: false }).limit(200));
+    if (r.erro) return /listas/.test(r.erro) && /schema cache|does not exist|could not find/i.test(r.erro) ? { dados: [] } : r;
+    const cnt = async (id, f) => { const q = sb.from('lista_contatos').select('id', { count: 'exact', head: true }).eq('lista_id', id); const x = await (f ? f(q) : q); return x.error ? 0 : (x.count || 0); };
+    return { dados: await Promise.all((r.dados || []).map(async l => ({ ...l, total: await cnt(l.id), ligados: await cnt(l.id, q => q.gt('tentativas', 0)), clientes: await cnt(l.id, q => q.not('cliente_id', 'is', null)) }))) };
+  },
+  /* o próximo da lista: sem ligação ainda primeiro, depois quem tem menos tentativas e a última mais antiga; fica de fora quem virou cliente, quem não quer mais ligação e quem já usou as 3 tentativas da semana */
+  listaProximo: async (id) => {
+    if (!UUID.test(id || '')) return { erro: 'Lista inválida.' };
+    const r = await ok(sb.from('lista_contatos').select('id,numero,dados,tentativas,ultima_em,cliente_id').eq('lista_id', id).is('cliente_id', null).order('tentativas', { ascending: true }).order('ultima_em', { ascending: true, nullsFirst: true }).limit(60));
+    if (r.erro) return r;
+    const l = r.dados || []; if (!l.length) return { dados: null };
+    const b = await ok(sb.from('nao_ligar').select('numero').in('numero', l.map(x => x.numero)));
+    if (b.erro) return b;
+    const fora = new Set((b.dados || []).map(x => x.numero)), sem = Date.now() - 7 * 864e5;
+    const k = l.find(x => !fora.has(x.numero) && !(x.tentativas >= 3 && x.ultima_em && Date.parse(x.ultima_em) > sem));
+    return { dados: k ? { id: k.id, numero: k.numero, dados: k.dados || {}, tentativas: k.tentativas } : null };
+  },
+  listaDono: (id, dono) => ok(sb.rpc('lista_dono', { p_lista: UUID.test(id || '') ? id : null, p_dono: UUID.test(dono || '') ? dono : null })),
+  painelLigacoes: (de, ate) => ok(sb.rpc('painel_ligacoes', { p_de: String(de || ''), p_ate: String(ate || '') }))
+};
+
 /* ---------- operações ---------- */
 const api = {
-  ...rd, ...tel,
+  ...rd, ...tel, ...lis,
   sessao, entrar, sair, esqueci, trocarSenha,
   registrarEnvio: (c, modelo, assunto, dados) => ok(sb.rpc('registrar_envio', { p_cliente: c, p_modelo: modelo, p_assunto: assunto, p_dados: dados || {} })),
   buscarClientes: (q) => ok(sb.rpc('buscar_clientes', { q: String(q || ''), lim: 25 })),

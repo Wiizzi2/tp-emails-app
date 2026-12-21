@@ -1,5 +1,6 @@
 Ecossistema TP 2.13.0
-1. Supabase: SQL Editor, modo Database, rode supabase/20_discador.sql e depois supabase/21_discador_central.sql (podem rodar mais de uma vez).
+1. Supabase: SQL Editor, modo Database, rode supabase/20_discador.sql, depois supabase/21_discador_central.sql e por fim supabase/22_discador_listas.sql (podem rodar mais de uma vez).
 2. GitHub: Actions, release, Run workflow.
 O que muda: telefone no Ecossistema. Botão Ligar no cliente, barra da ligação com o protocolo, resultado em um clique, Registrar ligação (WhatsApp ou celular), ligações no histórico com ▶ para quem pode ouvir, e Ramal, Número e WhatsApp em Acessos (só o Master).
 O telefone só aparece depois que o endereço da central for colocado em "ponte" no config.json. Sem ele, nada muda para a equipe.
+Listas e painel: as abas Listas (importar planilha .xlsx ou .csv, escolher as colunas, ver a prévia, ligar para o próximo; o gestor e o Master trocam o dono) e Ligações (por pessoa e por dia, com o mesmo alcance do RD) aparecem no RD quando o telefone está ligado. ADM e TP Select não veem Listas. O SQL 22 só acrescenta a troca de dono da lista.
