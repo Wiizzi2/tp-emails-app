@@ -101,7 +101,7 @@ begin
   end if;
 
   -- cliente antigo sem cartão também entra no RD
-  if not exists (select 1 from rd_cartoes where cliente_id = c.id) then insert into rd_cartoes (cliente_id, fase, criado_por) values (c.id, 'leads', eu.id); end if;
+  if not exists (select 1 from rd_cartoes where cliente_id = c.id) and not public.rd_dia_a_dia(c.id) then insert into rd_cartoes (cliente_id, fase, criado_por) values (c.id, 'leads', eu.id); end if;
 
   insert into envios (cliente_id, modelo, assunto, enviado_por, dados)
   values (c.id, p_modelo, p_assunto, eu.id, coalesce(p_dados,'{}') - 'senha')   -- senha nunca fica gravada
@@ -124,7 +124,7 @@ begin
 
   return jsonb_build_object('cliente', to_jsonb(c), 'envio_id', e.id, 'novo', novo);
 end $function$;
-insert into public.rd_cartoes (cliente_id, fase, criado_por) select c.id, 'leads', c.criado_por from public.clientes c where not exists (select 1 from public.rd_cartoes r where r.cliente_id = c.id);
+insert into public.rd_cartoes (cliente_id, fase, criado_por) select c.id, 'leads', c.criado_por from public.clientes c where not exists (select 1 from public.rd_cartoes r where r.cliente_id = c.id) and not public.rd_dia_a_dia(c.id);   -- cliente do dia a dia continua fora
 
 revoke all on function public.abertos_de(text) from public, anon; grant execute on function public.abertos_de(text) to authenticated;
 revoke all on function public.registrar_envio(jsonb,text,text,jsonb) from public, anon; grant execute on function public.registrar_envio(jsonb,text,text,jsonb) to authenticated;

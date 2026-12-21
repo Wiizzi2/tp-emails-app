@@ -21,4 +21,9 @@ insert into r(n,got,want) select 'desliga quem só tem Carteira', pg_temp.tenta(
 select pg_temp.como(pg_temp.adm()); select registrar_envio(jsonb_build_object('nome','Novo do Email','cnpj','12.345.678/0001-95'), 'proposta', 'Assunto', '{}');
 reset role; insert into r(n,got,want) select 'e-mail cria cartão', coalesce((select r.fase from rd_cartoes r join clientes c on c.id=r.cliente_id where c.nome='Novo do Email'),'sem'), 'leads';
 insert into r(n,got,want) select 'ninguém fora do RD', count(*)::text, '0' from clientes c where not exists (select 1 from rd_cartoes r where r.cliente_id=c.id);
+-- cliente do dia a dia (já ativo) não volta para o RD pelo e-mail
+reset role; insert into clientes (nome, etapa, consultor_id) values ('Antigo Ativo','ativo',(select id from perfis where right(id::text,2)='a1')); set role authenticated;
+select pg_temp.como('e1'); select registrar_envio(jsonb_build_object('id',(select id from clientes where nome='Antigo Ativo')), 'boleto', 'Boleto', '{}'); reset role;
+insert into r(n,got,want) select 'dia a dia não ganha cartão', count(*)::text, '0' from rd_cartoes r join clientes c on c.id=r.cliente_id where c.nome='Antigo Ativo';
+insert into r(n,got,want) select 'Carteira antiga não bloqueia desligar', abertos_de((select email from perfis where right(id::text,2)='a1'))::text, '0';
 select case when got is not distinct from want then 'ok   ' else 'FALHA' end||' '||n||case when got is not distinct from want then '' else ' got='||coalesce(got,'null')||' want='||coalesce(want,'null') end from r order by i;
