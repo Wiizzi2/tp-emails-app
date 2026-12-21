@@ -277,9 +277,52 @@ const rd = {
   rdEquipeSalvar: (p) => rpc('rd_equipe_salvar', { p })
 };
 
+/* ---------- telefone: a ponte da central ----------
+   A ponte recebe o JWT da pessoa daqui do processo principal; a página só recebe o resultado.
+   config.json: "ponte": "https://central.exemplo.com.br" (vazio: telefone escondido) */
+function ponteUrl() { const c = lerConfig(), u = String((c && c.ponte) || '').trim().replace(/\/+$/, ''); return /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(u) ? u : ''; }
+async function ponte(caminho) {
+  const u = ponteUrl(); if (!u) return { sem: true };
+  const { data } = await sb.auth.getSession(), tk = data && data.session && data.session.access_token; if (!tk) return { st: 401, erro: 'Entre de novo no Ecossistema.' };
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 12000);
+  try {
+    const r = await fetch(u + caminho, { method: 'POST', headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: '{}', signal: ctl.signal, redirect: 'error' });
+    const j = await r.json().catch(() => null); return r.ok && j ? { dados: j, origem: u } : { st: r.status, erro: 'A central recusou (' + r.status + ').' };
+  } catch { return { erro: 'A central não respondeu. Confira a internet.' }; } finally { clearTimeout(tm); }
+}
+const hojeSP = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+const tel = {
+  /* ramal e senha SIP (muda a cada login) para o JsSIP; sem ponte configurada: null */
+  telCredencial: async () => {
+    const r = await ponte('/credencial'); if (r.sem) return { dados: null };
+    if (r.st === 403) return { erro: 'Seu telefone está desligado. Fale com o Master.', desligado: true };
+    if (r.erro) return { erro: r.erro };
+    const d = r.dados; if (!/^\d{3,6}$/.test(String(d.ramal)) || typeof d.senha !== 'string' || d.senha.length < 16 || !/^wss:\/\/[a-z0-9.-]+(:\d+)?\/\S*$/i.test(String(d.wss))) return { erro: 'A central respondeu algo estranho. Tente de novo.' };
+    return { dados: { ramal: String(d.ramal), senha: d.senha, wss: d.wss } };
+  },
+  /* link de 5 min para ouvir; a ponte confere posso_ouvir com o JWT da própria pessoa */
+  gravacaoLink: async (id) => {
+    if (!UUID.test(id || '')) return { erro: 'Gravação inválida.' };
+    const r = await ponte('/gravacao/' + id + '/link'); if (r.sem) return { erro: 'O telefone não está configurado.' };
+    if (r.st === 403 || r.st === 404) return { erro: 'Você não pode ouvir esta gravação.' }; if (r.erro) return { erro: r.erro };
+    const url = String(r.dados.url || ''); return url.startsWith(r.origem + '/') ? { dados: url } : { erro: 'A central respondeu algo estranho. Tente de novo.' };
+  },
+  ligacaoIniciar: (numero, cliente, contato) => ok(sb.rpc('ligacao_iniciar', { p_numero: String(numero || ''), p_cliente: UUID.test(cliente || '') ? cliente : null, p_contato: UUID.test(contato || '') ? contato : null })),
+  ligacaoResultado: (id, resultado, retorno, nota) => ok(sb.rpc('ligacao_resultado', { p_id: id, p_resultado: resultado, p_retorno: retorno || null, p_nota: nota || null })),
+  ligacaoRegistrar: (p) => ok(sb.rpc('ligacao_registrar', { p_canal: p && p.canal, p_numero: (p && p.numero) || null, p_cliente: p && UUID.test(p.cliente || '') ? p.cliente : null, p_operadora: (p && p.operadora) || null, p_assunto: (p && p.assunto) || null, p_resultado: p && p.resultado, p_nota: (p && p.nota) || null })),
+  /* ligações minhas já terminadas e sem resultado (saída, ou entrada que eu atendi), dos últimos 30 dias */
+  ligPendentes: () => ok(sb.from('ligacoes').select('id,protocolo,numero,duracao_s,inicio,cliente_id').eq('quem', eu && eu.id).is('resultado', null).not('fim', 'is', null).in('direcao', ['saida', 'entrada']).or('direcao.eq.saida,atendeu_em.not.is.null').gte('inicio', new Date(Date.now() - 30 * 864e5).toISOString()).order('inicio', { ascending: false }).limit(20)),
+  /* histórico do cliente: o caminho da gravação não sai do processo principal, só "dá para ouvir" */
+  ligacoesCliente: async (id) => {
+    const r = await ok(sb.from('ligacoes').select('id,protocolo,direcao,canal,inicio,duracao_s,resultado,gravacao,apagar_em,quem:perfis(id,nome)').eq('cliente_id', id).order('inicio', { ascending: false }).limit(50));
+    if (r.erro) return /ligacoes/.test(r.erro) && /schema cache|does not exist|could not find/i.test(r.erro) ? { dados: [] } : r;
+    const h = hojeSP(); return { dados: (r.dados || []).map(({ gravacao, apagar_em, ...x }) => ({ ...x, ouvir: !!gravacao && (!apagar_em || apagar_em > h) })) };
+  }
+};
+
 /* ---------- operações ---------- */
 const api = {
-  ...rd,
+  ...rd, ...tel,
   sessao, entrar, sair, esqueci, trocarSenha,
   registrarEnvio: (c, modelo, assunto, dados) => ok(sb.rpc('registrar_envio', { p_cliente: c, p_modelo: modelo, p_assunto: assunto, p_dados: dados || {} })),
   buscarClientes: (q) => ok(sb.rpc('buscar_clientes', { q: String(q || ''), lim: 25 })),

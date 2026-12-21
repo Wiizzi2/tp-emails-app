@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, WebContentsView, Menu, Tray, nativeImage, shell, ipcMain, clipboard, dialog, Notification } = require('electron');
+const { app, BrowserWindow, WebContentsView, Menu, Tray, nativeImage, shell, ipcMain, clipboard, dialog, Notification, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { autoUpdater } = require('electron-updater');
@@ -147,6 +147,14 @@ function createWindow() {
     const c = readCfg();
     if (!c.avisoBandeja) { c.avisoBandeja = true; writeCfg(c); notificar('O Ecossistema TP continua aberto', MAC ? 'Ele fica no menu do topo e no Dock, recebendo os recados. Para sair, use Ecossistema TP › Sair.' : 'Ele fica perto do relógio, recebendo os recados. Para sair de verdade, clique com o botão direito no ícone › Sair.'); }
   });
+}
+
+/* microfone só para a janela do Ecossistema (telefone); câmera, tela e o resto das permissões, nunca */
+const doEco = wc => !!(wc && win && !win.isDestroyed() && wc === win.webContents);
+function permissoes() {
+  const s = session.defaultSession;
+  s.setPermissionRequestHandler((wc, perm, cb, d) => cb(perm === 'media' ? doEco(wc) && !((d && d.mediaTypes) || []).includes('video') : perm === 'clipboard-sanitized-write'));
+  s.setPermissionCheckHandler((wc, perm, origem, d) => perm === 'media' ? doEco(wc) && (!d || !d.mediaType || d.mediaType === 'audio') : true);
 }
 
 function proteger(wc) {
@@ -360,7 +368,7 @@ app.whenReady().then(() => {
   const c = readCfg();
   if (app.isPackaged && !MAC && (!c.startupSet || !c.startupOculto)) { if (!c.startupSet || app.getLoginItemSettings().openAtLogin) app.setLoginItemSettings({ openAtLogin: true, args: ['--oculto'] }); const c2 = readCfg(); c2.startupSet = true; c2.startupOculto = true; writeCfg(c2); }
   if (MAC) app.setAboutPanelOptions({ applicationName: 'Ecossistema TP', applicationVersion: app.getVersion(), copyright: '© TP Consultoria em Gestão de Benefícios' });
-  base.iniciar(avisar);
+  base.iniciar(avisar); permissoes();
   createWindow(); criarBandeja(); setupUpdates();
   setTimeout(conferirEstouros, 15000); setInterval(conferirEstouros, 60000); setTimeout(conferirPagamentos, 20000); setTimeout(conferirBoletos, 25000); setInterval(conferirBoletos, 60000); setInterval(conferirPagamentos, 60000);
   win.on('focus', () => win.flashFrame(false));

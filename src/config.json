@@ -1,5 +1,6 @@
 {
-  "_leia": "Cole aqui o Project URL e a chave anon public do Supabase (Project Settings > API). A chave anon é pública por natureza; quem protege os dados são as regras do banco.",
+  "_leia": "Cole aqui o Project URL e a chave anon public do Supabase (Project Settings > API). A chave anon é pública por natureza; quem protege os dados são as regras do banco. \"ponte\": endereço https da central de telefonia (ex.: https://central.exemplo.com.br); vazio esconde o telefone.",
   "url": "https://pdfgnxqanwcbkfvofyaz.supabase.co",
-  "anonKey": "sb_publishable_KEZNg-4u--O_IaP4sc25ig_RB9pSt89"
+  "anonKey": "sb_publishable_KEZNg-4u--O_IaP4sc25ig_RB9pSt89",
+  "ponte": ""
 }

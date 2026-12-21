@@ -1,0 +1,5 @@
+Ecossistema TP 2.13.0
+1. Supabase: SQL Editor, modo Database, rode supabase/20_discador.sql e depois supabase/21_discador_central.sql (podem rodar mais de uma vez).
+2. GitHub: Actions, release, Run workflow.
+O que muda: telefone no Ecossistema. Botão Ligar no cliente, barra da ligação com o protocolo, resultado em um clique, Registrar ligação (WhatsApp ou celular), ligações no histórico com ▶ para quem pode ouvir, e Ramal, Número e WhatsApp em Acessos (só o Master).
+O telefone só aparece depois que o endereço da central for colocado em "ponte" no config.json. Sem ele, nada muda para a equipe.
