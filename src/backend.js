@@ -345,20 +345,16 @@ const lis = {
   listasLista: async () => {
     const r = await ok(sb.from('listas').select('id,nome,criada_em,dono:perfis!listas_dono_fkey(id,nome,membro)').order('criada_em', { ascending: false }).limit(200));
     if (r.erro) return /listas/.test(r.erro) && /schema cache|does not exist|could not find/i.test(r.erro) ? { dados: [] } : r;
-    const cnt = async (id, f) => { const q = sb.from('lista_contatos').select('id', { count: 'exact', head: true }).eq('lista_id', id); const x = await (f ? f(q) : q); return x.error ? 0 : (x.count || 0); };
-    return { dados: await Promise.all((r.dados || []).map(async l => ({ ...l, total: await cnt(l.id), ligados: await cnt(l.id, q => q.gt('tentativas', 0)), clientes: await cnt(l.id, q => q.not('cliente_id', 'is', null)) }))) };
+    const c = await sb.rpc('listas_contagem'), m = new Map(((!c.error && c.data) || []).map(x => [x.lista_id, x]));
+    return { dados: (r.dados || []).map(l => { const x = m.get(l.id) || {}; return { ...l, total: x.total || 0, ligados: x.ligados || 0, clientes: x.clientes || 0 }; }) };
   },
-  /* o próximo da lista: sem ligação ainda primeiro, depois quem tem menos tentativas e a última mais antiga; fica de fora quem virou cliente, quem não quer mais ligação e quem já usou as 3 tentativas da semana */
+  /* o próximo da lista é escolhido pela base (lista_proximo): mesma regra do ligacao_iniciar, sem limite de linhas */
   listaProximo: async (id) => {
     if (!UUID.test(id || '')) return { erro: 'Lista inválida.' };
-    const r = await ok(sb.from('lista_contatos').select('id,numero,dados,tentativas,ultima_em,cliente_id').eq('lista_id', id).is('cliente_id', null).order('tentativas', { ascending: true }).order('ultima_em', { ascending: true, nullsFirst: true }).limit(60));
+    const r = await ok(sb.rpc('lista_proximo', { p_lista: id }));
     if (r.erro) return r;
-    const l = r.dados || []; if (!l.length) return { dados: null };
-    const b = await ok(sb.from('nao_ligar').select('numero').in('numero', l.map(x => x.numero)));
-    if (b.erro) return b;
-    const fora = new Set((b.dados || []).map(x => x.numero)), sem = Date.now() - 7 * 864e5;
-    const k = l.find(x => !fora.has(x.numero) && !(x.tentativas >= 3 && x.ultima_em && Date.parse(x.ultima_em) > sem));
-    return { dados: k ? { id: k.id, numero: k.numero, dados: k.dados || {}, tentativas: k.tentativas } : null };
+    const d = r.dados || {}, k = d.contato;
+    return { dados: k ? { id: k.id, numero: k.numero, dados: k.dados || {}, tentativas: k.tentativas } : null, foraHorario: !!d.fora_horario };
   },
   listaDono: (id, dono) => ok(sb.rpc('lista_dono', { p_lista: UUID.test(id || '') ? id : null, p_dono: UUID.test(dono || '') ? dono : null })),
   painelLigacoes: (de, ate) => ok(sb.rpc('painel_ligacoes', { p_de: String(de || ''), p_ate: String(ate || '') }))

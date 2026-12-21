@@ -281,9 +281,11 @@ function avisar(tipo, dados) {
   if (tipo === 'demanda_status' && longe) notificar(dados.status === 'feita' ? 'Demanda concluída pela ADM' : 'Atualização na sua demanda', dados.titulo, 'abrir_demandas', true);
   if (tipo === 'demanda_resposta' && longe) notificar('O Comercial respondeu na demanda', dados.titulo, 'abrir_fila', true);
 }
+/* telefone, listas e painel de ligações: só a janela do Ecossistema (a do e-mail não chama) */
+const SO_ECO = /^(tel[A-Z]|ligac|lig[A-Z]|lista|listas[A-Z]|painel)/;
 for (const [nome, fn] of Object.entries(base.api)) {
   if (nome === 'docLink' || nome === 'docBytes' || nome === 'compLink') continue;
-  ipcMain.handle('sys:' + nome, async (e, ...a) => { if (!base.ativo() && nome !== 'sessao') return { erro: 'Base não configurada.' }; try {
+  ipcMain.handle('sys:' + nome, async (e, ...a) => { if (!base.ativo() && nome !== 'sessao') return { erro: 'Base não configurada.' }; if (SO_ECO.test(nome) && !doEco(e.sender)) return { erro: 'Sem acesso.' }; try {
     const r = await fn(...a);
     if (nome === 'registrarEnvio' && r && r.dados && r.dados.cliente && win && !win.isDestroyed()) { const d = { cliente_id: r.dados.cliente.id, modelo: a[1] }; win.webContents.send('tp:evento', 'envio', d); if (mail) mail.webContents.send('tp:evento', 'rd_envio', d); }
     return r;
