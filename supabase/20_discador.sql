@@ -104,6 +104,8 @@ create table if not exists public.ligacoes (
   resultado text check (resultado in ('conversou','nao_atendeu','caixa','errado','retornar','nao_ligar')), retorno_em timestamptz, nota text,
   gravacao text, apagar_em date
 );
+-- a conversa que criou o cliente no RD (o painel conta só estas)
+alter table public.ligacoes add column if not exists criou_cliente boolean not null default false;
 create index if not exists ligacoes_quem_ix on public.ligacoes (quem, inicio);
 create index if not exists ligacoes_cliente_ix on public.ligacoes (cliente_id);
 create index if not exists ligacoes_numero_ix on public.ligacoes (numero, inicio);
@@ -153,6 +155,7 @@ begin
   if n is null then raise exception 'Confira o número: falta o DDD ou sobram números.'; end if;
   if p_cliente is not null and not public.vejo_cliente(p_cliente) then raise exception 'Este cliente não está com você.'; end if;
   if p_contato is not null then
+    if coalesce(public.meu_papel() in ('adm','select'), false) and not public.sou_master() then raise exception 'A Administração e o TP Select não ligam de listas.'; end if;
     select c.* into k from lista_contatos c join listas x on x.id = c.lista_id where c.id = p_contato and x.dono = auth.uid() for update of c;
     if k.id is null then raise exception 'Este contato não está nas suas listas.'; end if;
     n := k.numero;
@@ -170,13 +173,17 @@ end $$;
 -- só a ponte (service_role): fecha com a duração real, também quando a internet cai. O resultado fica para a pessoa marcar
 create or replace function public.ligacao_central(p_id uuid, p_atendeu timestamptz, p_fim timestamptz, p_gravacao text) returns void
 language plpgsql security definer set search_path = public as $$
-declare l public.ligacoes; f timestamptz := coalesce(p_fim, now()); g text := nullif(left(trim(coalesce(p_gravacao,'')),300),'');
+declare l public.ligacoes; f timestamptz; a timestamptz; g text := nullif(left(trim(coalesce(p_gravacao,'')),300),'');
 begin
   select * into l from ligacoes where id = p_id for update;
   if l.id is null then raise exception 'Ligação não encontrada.'; end if;
+  if l.canal <> 'central' then raise exception 'Só ligações da central têm atendimento e gravação.'; end if;
+  -- evento repetido ou atrasado não apaga o que já veio; relógio adiantado não deixa horário antes do início
+  a := coalesce(p_atendeu, l.atendeu_em); if a is not null then a := greatest(a, l.inicio); end if;
+  f := greatest(coalesce(p_fim, l.fim, now()), l.inicio, coalesce(a, l.inicio));
   g := coalesce(g, l.gravacao);
-  update ligacoes set atendeu_em = p_atendeu, fim = f,
-    duracao_s = case when p_atendeu is null then 0 else greatest(0, round(extract(epoch from (f - p_atendeu))))::int end,
+  update ligacoes set atendeu_em = a, fim = f,
+    duracao_s = case when a is null then 0 else greatest(0, round(extract(epoch from (f - a))))::int end,
     gravacao = g, apagar_em = case when g is not null then ((l.inicio at time zone 'America/Sao_Paulo')::date + interval '1 year')::date end
   where id = p_id;
 end $$;
@@ -200,7 +207,8 @@ begin
       if cid is null and v_doc <> '' then select id into cid from clientes where public.doc_limpo(cnpj) = v_doc limit 1; end if;
       if cid is null and v_email is not null then select id into cid from clientes where lower(email) = v_email order by created_at limit 1; end if;
       if cid is not null then
-        if not public.vejo_cliente(cid) then insert into tentativas_dup (cliente_id, quem) values (cid, l.quem) on conflict do nothing; end if;
+        -- de outra pessoa: avisa quem distribui e não liga ao contato nem à ligação
+        if not public.vejo_cliente(cid) then insert into tentativas_dup (cliente_id, quem) values (cid, l.quem) on conflict do nothing; cid := null; end if;
       else
         res := public.rd_cadastrar(jsonb_strip_nulls(jsonb_build_object(
           'nome', coalesce(nullif(trim(k.dados->>'nome'),''), nullif(trim(k.dados->>'empresa'),''), 'Contato ' || k.numero),
@@ -208,8 +216,9 @@ begin
           'fase', case when eu.papel = 'sdr' then 'sdr' else 'negociacao' end,
           'consultor_id', case when eu.papel <> 'sdr' then eu.id end)) - case when v_doc = '' then 'cnpj' else '' end);
         cid := (res->>'cliente_id')::uuid;
+        if cid is not null then update ligacoes set criou_cliente = true where id = l.id; end if;
       end if;
-      update lista_contatos set cliente_id = cid where id = k.id;
+      if cid is not null then update lista_contatos set cliente_id = cid where id = k.id; end if;
     end if;
     if l.cliente_id is null and cid is not null then update ligacoes set cliente_id = cid where id = l.id; l.cliente_id := cid; end if;
   end if;
@@ -271,7 +280,7 @@ declare eu public.perfis; v_nome text := nullif(left(trim(coalesce(p_nome,'')),1
 begin
   select * into eu from perfis where id = auth.uid() and ativo;
   if eu.id is null then raise exception 'Sem acesso.'; end if;
-  if eu.papel in ('adm','select') and not eu.master then raise exception 'Listas são só do Comercial.'; end if;
+  if eu.papel in ('adm','select') and not eu.master then raise exception 'A Administração e o TP Select não ligam de listas.'; end if;
   if v_nome is null then raise exception 'Dê um nome à lista.'; end if;
   if jsonb_typeof(p_linhas) is distinct from 'array' or jsonb_array_length(p_linhas) = 0 then raise exception 'A planilha está vazia.'; end if;
   if jsonb_array_length(p_linhas) > 20000 then raise exception 'A planilha passa de 20.000 linhas. Divida em partes.'; end if;
@@ -306,8 +315,8 @@ begin
   return coalesce((select jsonb_agg(jsonb_build_object('pessoa', f.id, 'nome', f.nome, 'membro', f.membro, 'dia', g.dia, 'ligacoes', g.n, 'atendidas', g.a, 'segundos', g.s, 'viraram', g.v) order by g.dia, f.nome)
     from (select l.quem, (l.inicio at time zone 'America/Sao_Paulo')::date as dia, count(*) as n,
                  count(*) filter (where l.atendeu_em is not null or l.resultado = 'conversou') as a, coalesce(sum(l.duracao_s), 0) as s,
-                 count(*) filter (where l.resultado = 'conversou' and k.cliente_id is not null) as v
-          from ligacoes l left join lista_contatos k on k.id = l.contato_id
+                 count(distinct l.cliente_id) filter (where l.criou_cliente) as v
+          from ligacoes l
           where (l.inicio at time zone 'America/Sao_Paulo')::date between p_de and p_ate group by 1, 2) g
     join perfis f on f.id = g.quem
     where todos or g.quem = eu.id or (eu.lider_sdr and f.papel = 'sdr')), '[]');

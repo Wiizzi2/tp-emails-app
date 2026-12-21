@@ -38,8 +38,14 @@ select pg_temp.como('a1'); insert into r(n,got,want) select 'outro consultor nã
 select pg_temp.como('c1'); insert into r(n,got,want) select 'Master lê todas', count(*)::text, '2' from ligacoes;
 
 -- a ponte fecha a ligação: duração real, gravação e prazo de 1 ano
-reset role; select pg_temp.central(pg_temp.l('f1a'), now() - interval '95 second', now() - interval '5 second', '2026/12/f1a.ogg');
+reset role; select pg_temp.central(pg_temp.l('f1a'), (select inicio + interval '10 second' from ligacoes where id=pg_temp.l('f1a')), (select inicio + interval '100 second' from ligacoes where id=pg_temp.l('f1a')), '2026/12/f1a.ogg');
 insert into r(n,got,want) select 'duração real', duracao_s::text||' '||(apagar_em = ((inicio at time zone 'America/Sao_Paulo')::date + interval '1 year')::date)::text, '90 true' from ligacoes where id=pg_temp.l('f1a');
+-- a ponte repete o evento sem o atendimento: nada se perde
+select pg_temp.central(pg_temp.l('f1a'), null, null, null);
+insert into r(n,got,want) select 'central repetida mantém atendimento e duração', (atendeu_em is not null)::text||' '||duracao_s::text||' '||gravacao, 'true 90 2026/12/f1a.ogg' from ligacoes where id=pg_temp.l('f1a');
+select pg_temp.central(pg_temp.l('f1b'), now() - interval '1 day', now() - interval '1 day', null);
+insert into r(n,got,want) select 'horário antes do início vira o início', (atendeu_em >= inicio and fim >= inicio)::text||' '||duracao_s::text, 'true 0' from ligacoes where id=pg_temp.l('f1b');
+update ligacoes set atendeu_em = null where id=pg_temp.l('f1b');
 select pg_temp.central(pg_temp.l('f1b'), null, now(), null);
 insert into r(n,got,want) select 'sem atender: 0 s e resultado pendente', duracao_s::text||' '||coalesce(resultado,'pendente'), '0 pendente' from ligacoes where id=pg_temp.l('f1b');
 insert into r(n,got,want) select 'usuário comum não executa a central', has_function_privilege('authenticated','ligacao_central(uuid,timestamptz,timestamptz,text)','execute')::text, 'false';
@@ -54,7 +60,7 @@ select pg_temp.como('c1'); insert into r(n,got,want) select 'Master ouve todas',
 -- SDR liga para o cliente dele; a gestora dos SDRs ouve, o consultor não
 select pg_temp.como('d1'); select rd_cadastrar('{"nome":"Lead do SDR","fase":"sdr","telefone":"11 97777-0000"}');
 insert into lg select 'd1a', (x->>'id')::uuid, x->>'protocolo' from ligacao_iniciar('11 97777-0000', (select id from clientes where nome='Lead do SDR'), null) x;
-reset role; select pg_temp.central(pg_temp.l('d1a'), now() - interval '40 second', now(), '2026/12/d1a.ogg'); set role authenticated;
+reset role; select pg_temp.central(pg_temp.l('d1a'), (select inicio + interval '1 second' from ligacoes where id=pg_temp.l('d1a')), (select inicio + interval '41 second' from ligacoes where id=pg_temp.l('d1a')), '2026/12/d1a.ogg'); set role authenticated;
 select pg_temp.como('f1'); insert into r(n,got,want) select 'cliente de outro recusa', pg_temp.tenta($$select ligacao_iniciar('11987654321', pg_temp.cli('Lead do SDR'), null)$$), 'Este cliente não está com você.';
 select pg_temp.como('b1'); insert into r(n,got,want) select 'gestora dos SDRs ouve cliente de SDR', posso_ouvir(pg_temp.l('d1a'))::text, 'true';
 insert into r(n,got,want) select 'gestora lê a ligação do SDR', count(*)::text, '1' from ligacoes;
@@ -80,7 +86,7 @@ insert into r(n,got,want) select 'importar: entram, repetidos, bloqueados e inv�
 insert into r(n,got,want) select 'repetido une os dados', (dados->>'nome')||' '||(dados->>'socio'), 'Empresa A Ana' from lista_contatos where numero='+5511911112222';
 insert into r(n,got,want) select 'bloqueado fica de fora', count(*)::text, '0' from lista_contatos where numero='+551134567890';
 select pg_temp.como('a1'); insert into r(n,got,want) select 'consultor não vê lista alheia', count(*)::text, '0' from lista_contatos;
-select pg_temp.como('a2'); insert into r(n,got,want) select 'ADM não importa lista', pg_temp.tenta($$select lista_importar('Lista ADM','[{"numero":"11988887777"}]')$$), 'Listas são só do Comercial.';
+select pg_temp.como('a2'); insert into r(n,got,want) select 'ADM não importa lista', pg_temp.tenta($$select lista_importar('Lista ADM','[{"numero":"11988887777"}]')$$), 'A Administração e o TP Select não ligam de listas.';
 select pg_temp.como('c2'); insert into r(n,got,want) select 'Master vê as listas', count(*)::text, '3' from lista_contatos;
 
 -- conversou em contato de lista: SDR cria cartão sdr; ADM não cria
@@ -131,6 +137,7 @@ select pg_temp.como('f1'); insert into r(n,got,want) select 'painel do consultor
 select pg_temp.como('b1'); insert into r(n,got,want) select 'painel da gestora: ela e os SDRs', (select string_agg(distinct x->>'nome', ',') from jsonb_array_elements(painel_ligacoes(current_date - 1, current_date + 1)) x), 'Pessoa SDR';
 select pg_temp.como('c1'); insert into r(n,got,want) select 'painel do Master soma a equipe', (select string_agg(distinct x->>'nome', ',' order by x->>'nome') from jsonb_array_elements(painel_ligacoes(current_date - 1, current_date + 1)) x), 'Ana ADM,Fernanda Santos,Pessoa SDR';
 insert into r(n,got,want) select 'painel da Fernanda hoje', (select (x->>'ligacoes')||' '||(x->>'atendidas')||' '||(x->>'segundos')||' '||(x->>'viraram') from jsonb_array_elements(painel_ligacoes(current_date - 1, current_date + 1)) x where x->>'nome'='Fernanda Santos' and x->>'dia' = ((now() at time zone 'America/Sao_Paulo')::date)::text), '3 2 90 1';
+insert into r(n,got,want) select 'central só fecha ligação da central', pg_temp.central(pg_temp.l('a2b'), now(), now(), null)||' '||(select coalesce(duracao_s::text,'-') from ligacoes where id=pg_temp.l('a2b')), 'Só ligações da central têm atendimento e gravação. -';
 insert into r(n,got,want) select 'painel pede período curto', pg_temp.tenta($$select painel_ligacoes('2026-01-01','2026-12-31')$$), 'Escolha um período de até 93 dias.';
 
 -- ramal, número e WhatsApp em Acessos
@@ -143,6 +150,21 @@ insert into r(n,got,want) select 'número repetido recusa', pg_temp.tenta($$sele
 insert into r(n,got,want) select 'ramal só números', pg_temp.tenta($$select rd_equipe_salvar('{"email":"ra@t.br","nome":"Rafael Paiva","papel":"consultor","ramal":"2a"}')$$), 'O ramal tem de 3 a 6 números.';
 insert into r(n,got,want) select 'Acessos mostra o ramal', (select ramal||' '||did from rd_equipe() where email='fe@t.br'), '201 +551130000001';
 select pg_temp.como('f1'); insert into r(n,got,want) select 'consultor não muda ramal', pg_temp.tenta($$select rd_equipe_salvar('{"email":"fe@t.br","nome":"Fernanda Santos","papel":"consultor","ramal":"202"}')$$), 'Só o Master muda os acessos.';
+
+-- "viraram cliente" conta só cliente criado pela ligação
+-- (a) liga a cliente que já existia: não conta; (b) segunda ligação para contato que já virou: não conta
+reset role; insert into lg select 'd1d', pg_temp.de_lista('d1', pg_temp.contato('Lista SDR','+5511911112222')), null; set role authenticated;
+select pg_temp.como('d1'); select ligacao_resultado(pg_temp.l('d1d'),'conversou',null,'Segunda conversa',null);
+insert into r(n,got,want) select 'painel do SDR: 1 cliente criado, não 3', (select x->>'viraram' from jsonb_array_elements(painel_ligacoes(current_date - 1, current_date + 1)) x where x->>'dia' = ((now() at time zone 'America/Sao_Paulo')::date)::text), '1';
+-- cliente de outra pessoa: não liga ao contato nem à ligação, só avisa quem distribui
+reset role; insert into lista_contatos (lista_id, numero, dados) select id, '+5511911112222', '{"nome":"Empresa A de novo"}' from listas where nome='Lista F';
+insert into lg select 'f1d', pg_temp.de_lista('f1', pg_temp.contato('Lista F','+5511911112222')), null; set role authenticated;
+select pg_temp.como('f1'); select ligacao_resultado(pg_temp.l('f1d'),'conversou',null,null,null); reset role;
+insert into r(n,got,want) select 'cliente de outra pessoa não é ligado', coalesce((select cliente_id::text from lista_contatos where id = pg_temp.contato('Lista F','+5511911112222')),'sem')||' '||coalesce((select cliente_id::text from ligacoes where id=pg_temp.l('f1d')),'sem')||' '||(select count(*) from clientes where nome like 'Empresa A%')::text||' '||(select count(*) from tentativas_dup where quem='00000000-0000-0000-0000-0000000000f1' and cliente_id=pg_temp.cli('Empresa A'))::text, 'sem sem 1 1';
+-- ADM com lista que o gestor passou para ela: não liga de lista
+insert into listas (nome, dono) values ('Lista passada', '00000000-0000-0000-0000-0000000000a2');
+insert into lista_contatos (lista_id, numero) select id, '+5511944445555' from listas where nome='Lista passada'; set role authenticated;
+select pg_temp.como('a2'); insert into r(n,got,want) select 'ADM não liga de lista', pg_temp.tenta($$select ligacao_iniciar('11 94444-5555', null, pg_temp.contato('Lista passada','+5511944445555'))$$), 'A Administração e o TP Select não ligam de listas.';
 
 -- visitante não executa nada
 reset role;
