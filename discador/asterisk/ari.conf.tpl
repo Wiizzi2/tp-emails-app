@@ -4,7 +4,7 @@ enabled=yes
 pretty=no
 allowed_origins=
 ; estas variáveis vão junto de todo evento de canal: a ponte sabe de que ligação é cada canal
-channelvars=TP_LIGACAO,TP_ARQUIVO,TP_RAMAL
+channelvars=TP_LIGACAO,TP_ARQUIVO,TP_RAMAL,TP_PROTOCOLO
 
 [${ARI_USER}]
 type=user

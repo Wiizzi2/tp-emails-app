@@ -93,3 +93,13 @@ test('ARI: erro do Asterisk vira exceção sem a senha na mensagem', async () =>
   const c = criarCentral({ url: 'http://127.0.0.1:8088', usuario: 'p', senha: 's', fetch });
   await assert.rejects(c.criarRamal({ ramal: '201', senha: 'NAOVAZAR', did: null }), (e) => !String(e.message).includes('NAOVAZAR'));
 });
+
+test('ARI: canaisVivos falha (não devolve lista parcial) se algum canal não responder', async () => {
+  const fetch = fetchFalso({
+    'GET /ari/channels': { status: 200, json: [{ id: 'c1' }, { id: 'c2' }] },
+    'GET /ari/channels/c1/variable': { status: 200, json: { value: '11111111-2222-3333-4444-555555555555' } },
+    'GET /ari/channels/c2/variable': { status: 500, json: {} },
+  });
+  const c = criarCentral({ url: 'http://127.0.0.1:8088', usuario: 'p', senha: 's', fetch });
+  await assert.rejects(c.canaisVivos());
+});

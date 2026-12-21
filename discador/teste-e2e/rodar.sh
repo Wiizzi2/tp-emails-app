@@ -82,17 +82,31 @@ fone "dialplan set global LIG $LIG" >/dev/null
 fone "channel originate Local/+12025550100@ligar extension s@tocar" >/dev/null; sleep 4
 fone "channel originate Local/+5509001234567@ligar extension s@tocar" >/dev/null; sleep 4
 [ "$(wc -l < saida/operadora/chamadas.log)" = "$n0" ] && ok "sem X-Ligacao, internacional e 0900: nada chega na operadora" || ruim "ligação recusável passou"
-central "dialplan set global MAX_CANAIS 0" >/dev/null
-fone "channel originate Local/+5511987654321@ligar extension s@tocar" >/dev/null; sleep 2
+OUTRA=$($PSQL -c "insert into ligacoes (protocolo, quem, numero, direcao, canal) select proximo_protocolo(), id, '+5511987654321', 'saida', 'central' from perfis where id <> '$U' and ativo and ramal is not null limit 1 returning id")
+VELHA=$($PSQL -c "insert into ligacoes (protocolo, quem, numero, direcao, canal, inicio) values (proximo_protocolo(), '$U', '+5511987654321', 'saida', 'central', now() - interval '3 minutes') returning id")
+for X in "$OUTRA" "$(cat /proc/sys/kernel/random/uuid)" "$VELHA" "$LIG"; do
+  fone "dialplan set global LIG $X" >/dev/null; fone "channel originate Local/+5511987654321@ligar extension s@tocar" >/dev/null; sleep 3
+done
+[ -n "$OUTRA" ] && [ "$(wc -l < saida/operadora/chamadas.log)" = "$n0" ] && ok "X-Ligacao de outra pessoa, inventado, velho (3 min) ou já usado: recusado" || ruim "X-Ligacao indevido passou"
+LIG5=$($PSQL -c "insert into ligacoes (protocolo, quem, numero, direcao, canal) values (proximo_protocolo(), '$U', '+5511987654321', 'saida', 'central') returning id")
+fone "dialplan set global LIG $LIG5" >/dev/null
+# a ponte devolve o limite a cada 3 s: segura o 0 enquanto a ligação tenta entrar
+( for _ in $(seq 1 15); do central "dialplan set global MAX_CANAIS 0" >/dev/null; sleep 0.2; done ) & SEGURA=$!
+sleep 0.5; fone "channel originate Local/+5511987654321@ligar extension s@tocar" >/dev/null; wait $SEGURA; sleep 1
 [ "$(wc -l < saida/operadora/chamadas.log)" = "$n0" ] && ok "acima do limite de ligações ao mesmo tempo: recusada" || ruim "limite de ligações não segurou"
 espera "central 'dialplan show globals' | grep -q 'MAX_CANAIS=[1-9]'" 10 && ok "a ponte devolve o limite certo sozinha" || ruim "MAX_CANAIS não voltou"
-[ "$(grep -c 'dialstatus=CHANUNAVAIL' saida/fone/discou.log)" = 3 ] && [ "$(grep -c 'dialstatus=CONGESTION' saida/fone/discou.log)" = 1 ] && ! grep -q 'dialstatus=ANSWER' saida/fone/discou.log && ok "as 4 recusadas voltaram ao ramal (3 indisponíveis, 1 central cheia)" || ruim "discou.log: $(cat saida/fone/discou.log)"
+[ "$(grep -c 'dialstatus=CHANUNAVAIL' saida/fone/discou.log)" = 7 ] && [ "$(grep -c 'dialstatus=CONGESTION' saida/fone/discou.log)" = 1 ] && ! grep -q 'dialstatus=ANSWER' saida/fone/discou.log && ok "as 8 recusadas voltaram ao ramal (7 indisponíveis, 1 central cheia)" || ruim "discou.log: $(cat saida/fone/discou.log)"
 
 echo "== entrada: DID -> ramal dono"
 operadora "channel originate Local/1130009291@sai extension s@escutar" >/dev/null
 espera "grep -q atendi saida/fone/atendi.log" 15 && ok "ramal dono atendeu: $(tail -1 saida/fone/atendi.log)"; grep -q "de=11987654321 chamada=[0-9]" saida/fone/atendi.log && ok "ramal recebeu o número do cliente e o X-Chamada" || ruim "atendi.log: $(cat saida/fone/atendi.log)" || ruim "entrada não tocou no ramal dono"
-sleep 4
-ls saida/gravacoes/"$ANO_MES"/entrada-*.ogg >/dev/null 2>&1 && ok "entrada gravada ($(basename "$(ls saida/gravacoes/"$ANO_MES"/entrada-*.ogg | head -1)"))" || ruim "entrada sem gravação"
+EL=$(sed -n 's/.* lig=\([0-9a-f-]*\) prot=\(TP[0-9-]*\).*/\1/p' saida/fone/atendi.log | head -1)
+EP=$(sed -n 's/.* prot=\(TP[0-9-]*\).*/\1/p' saida/fone/atendi.log | head -1)
+[ -n "$EL" ] && [ -n "$EP" ] && ok "ramal recebeu X-Ligacao e X-Protocolo ($EP)" || ruim "sem X-Ligacao/X-Protocolo na entrada"
+espera "[ -n \"\$($PSQL -c \"select 1 from ligacoes where id = '$EL' and fim is not null\")\" ]" 15 && ok "entrada fechada na base" || ruim "entrada não fechou"
+read -r EQ ED EC EA EDUR EG <<<"$($PSQL -F' ' -c "select quem, direcao, canal, atendeu_em is not null, duracao_s, gravacao from ligacoes where id = '$EL'")"
+[ "$EQ $ED $EC $EA" = "$U entrada central t" ] && [ -n "$EDUR" ] && [ "$EDUR" -ge 2 ] && ok "entrada registrada: de quem atendeu, atendida, duracao_s=$EDUR" || ruim "entrada: $EQ $ED $EC $EA $EDUR"
+[ "$EG" = "/gravacoes/$ANO_MES/$EL.ogg" ] && [ -s "saida/gravacoes/$ANO_MES/$EL.ogg" ] && ok "entrada gravada em $EG" || ruim "entrada sem gravação ($EG)"
 operadora "channel request hangup all" >/dev/null; sleep 2
 n1=$(wc -l < saida/fone/atendi.log)
 operadora "channel originate Local/1130009999@sai extension s@escutar" >/dev/null

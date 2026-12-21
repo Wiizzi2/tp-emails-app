@@ -43,8 +43,17 @@ function criarBase({ url, chaveSecreta, chavePublica, criarCliente = createClien
       const l = ok(await adm.from('ligacoes').select('quem,inicio').eq('numero', numero).gte('inicio', desde.toISOString()).order('inicio', { ascending: false }).limit(50));
       return l.map((x) => x.quem);
     },
+    async autorizar(id, ramal, numero) {
+      return ok(await adm.rpc('ligacao_autorizar', { p_id: id, p_ramal: ramal, p_numero: numero })) === true;
+    },
+    async entrada(numero, did, ramalPadrao) {
+      return ok(await adm.rpc('ligacao_entrada', { p_numero: numero, p_did: did, p_ramal: ramalPadrao })) || null;
+    },
+    async entradaAtendeu(id, ramal, atendeu) {
+      return ok(await adm.rpc('ligacao_entrada_atendeu', { p_id: id, p_ramal: ramal, p_atendeu: atendeu })) === true;
+    },
     async abertas(antesDe) {
-      return ok(await adm.from('ligacoes').select('id,inicio').eq('canal', 'central').eq('direcao', 'saida').is('fim', null).lt('inicio', antesDe.toISOString()).limit(500));
+      return ok(await adm.from('ligacoes').select('id,inicio').eq('canal', 'central').is('fim', null).lt('inicio', antesDe.toISOString()).limit(500));
     },
     // mudanças em perfis (precisa de perfis na publicação supabase_realtime: supabase/21_discador_central.sql)
     assinarPerfis(cb) {

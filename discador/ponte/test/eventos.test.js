@@ -83,3 +83,12 @@ test('varredura: o WebSocket do ARI caiu e o ChannelDestroyed se perdeu: fecha c
   assert.equal(f.gravacao, `/gravacoes/2026/12/${l.id}.ogg`);
   assert.equal(r.vivas.size, 0);
 });
+
+test('varredura: se a central não responde sobre os canais, não fecha nada', async () => {
+  const agora = () => new Date('2026-12-21T15:30:00Z');
+  const base = fakeBase({ agora }); base.novaLigacao({ quem: 'u', inicio: '2026-12-21T15:00:00.000Z' });
+  const central = fakeCentral(); central.canaisVivos = async () => { throw new Error('ARI'); };
+  const r = criarRastreador({ base, existe: () => false, agora });
+  await assert.rejects(r.varrer(central));
+  assert.equal(base.chamadas.length, 0);
+});

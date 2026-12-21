@@ -77,30 +77,41 @@ async function limpar({ base, raiz, hoje, agora, log = () => {} }) {
   return { apagadas };
 }
 
-// copia as gravações terminadas no dia (data do arquivo em SP) para COPIA_URL.
+// copia para COPIA_URL as gravações dos últimos 7 dias (data do arquivo em SP, até `dia`) que ainda não foram copiadas.
+// Uma falha não para as outras; o que falhou é tentado de novo nas próximas noites (estado em <raiz>/.copia-estado.json).
 // file:///pasta (disco montado: rclone mount, NFS, outro disco) ou https://usuario:senha@host/pasta (WebDAV, PUT)
-async function copiarDoDia({ raiz, dia, destino, fetch = globalThis.fetch }) {
-  if (!destino) return 0;
+async function copiarDoDia({ raiz, dia, destino, fetch = globalThis.fetch, log = () => {} }) {
+  const r = { copiados: 0, falhas: [] };
+  if (!destino) return r;
   const u = new URL(destino);
-  let n = 0;
-  for (const p of arquivos(path.resolve(raiz))) {
-    if (hojeSP(new Date(fs.statSync(p).mtimeMs)) !== dia) continue;
-    const rel = path.relative(path.resolve(raiz), p);
-    if (u.protocol === 'file:') {
-      const alvo = path.join(decodeURIComponent(u.pathname), rel);
-      fs.mkdirSync(path.dirname(alvo), { recursive: true });
-      fs.copyFileSync(p, alvo);
-    } else if (u.protocol === 'https:') {
-      const auth = u.username ? 'Basic ' + Buffer.from(`${decodeURIComponent(u.username)}:${decodeURIComponent(u.password)}`).toString('base64') : undefined;
-      const alvo = new URL(u.origin + u.pathname.replace(/\/$/, '') + '/' + rel.split(path.sep).map(encodeURIComponent).join('/'));
-      const r = await fetch(alvo, { method: 'PUT', headers: { ...(auth ? { Authorization: auth } : {}), 'Content-Type': 'audio/ogg' }, body: fs.readFileSync(p) });
-      if (!r.ok) throw new Error(`cópia recusada (${r.status}) em ${rel}`);
-    } else {
-      throw new Error('COPIA_URL precisa começar com file:// ou https://');
-    }
-    n++;
+  if (!['file:', 'https:'].includes(u.protocol)) throw new Error('COPIA_URL precisa começar com file:// ou https://');
+  const R = path.resolve(raiz);
+  const arqEstado = path.join(R, '.copia-estado.json');
+  let feitos = {};
+  try { feitos = JSON.parse(fs.readFileSync(arqEstado, 'utf8')); } catch { /* primeira vez */ }
+  const desde = hojeSP(new Date(new Date(dia + 'T12:00:00Z').getTime() - 6 * 864e5));
+  const auth = u.username ? 'Basic ' + Buffer.from(`${decodeURIComponent(u.username)}:${decodeURIComponent(u.password)}`).toString('base64') : undefined;
+  for (const p of arquivos(R)) {
+    const d = hojeSP(new Date(fs.statSync(p).mtimeMs));
+    if (d < desde || d > dia) continue;
+    const rel = path.relative(R, p);
+    if (feitos[rel]) continue;
+    try {
+      if (u.protocol === 'file:') {
+        const alvo = path.join(decodeURIComponent(u.pathname), rel);
+        fs.mkdirSync(path.dirname(alvo), { recursive: true });
+        fs.copyFileSync(p, alvo);
+      } else {
+        const alvo = new URL(u.origin + u.pathname.replace(/\/$/, '') + '/' + rel.split(path.sep).map(encodeURIComponent).join('/'));
+        const resp = await fetch(alvo, { method: 'PUT', headers: { ...(auth ? { Authorization: auth } : {}), 'Content-Type': 'audio/ogg' }, body: fs.readFileSync(p) });
+        if (!resp.ok) throw new Error(`recusada (${resp.status})`);
+      }
+      feitos[rel] = d; r.copiados++;
+    } catch (e) { r.falhas.push(rel); log(`cópia de ${rel}: ${e.message}`); }
   }
-  return n;
+  for (const k of Object.keys(feitos)) if (feitos[k] < desde) delete feitos[k];
+  fs.writeFileSync(arqEstado, JSON.stringify(feitos));
+  return r;
 }
 
 module.exports = { assinar, conferir, caminhoSeguro, limpar, copiarDoDia, hojeSP, deveRodar, VALIDADE_S };

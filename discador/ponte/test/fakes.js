@@ -38,8 +38,27 @@ function fakeBase({ agora = () => new Date() } = {}) {
       return [...b.ligacoes.values()].filter((l) => l.numero === numero && new Date(l.inicio) >= desde)
         .sort((x, y) => new Date(y.inicio) - new Date(x.inicio)).map((l) => l.quem);
     },
+    // mesmas regras de ligacao_autorizar / ligacao_entrada / ligacao_entrada_atendeu (supabase/21)
+    async autorizar(id, ramal, numero) {
+      const l = b.ligacoes.get(id); if (!l) return false;
+      const p = b.perfis.get(l.quem);
+      return l.canal === 'central' && l.direcao === 'saida' && !l.fim && (agora() - new Date(l.inicio)) < 120000
+        && l.numero === numero && !!p && p.ativo && p.ramal === ramal;
+    },
+    async entrada(numero, did, ramalPadrao) {
+      const ps = [...b.perfis.values()].filter((p) => p.ativo);
+      const dono = ps.find((p) => did && p.did === did) || ps.find((p) => ramalPadrao && p.ramal === ramalPadrao);
+      if (!dono) return null;
+      const l = b.novaLigacao({ quem: dono.id, numero, direcao: 'entrada', protocolo: 'TP261221-' + String(b.ligacoes.size + 1).padStart(4, '0') });
+      return { id: l.id, protocolo: l.protocolo };
+    },
+    async entradaAtendeu(id, ramal, atendeu) {
+      const l = b.ligacoes.get(id); const p = [...b.perfis.values()].find((x) => x.ativo && x.ramal === ramal);
+      if (!l || l.direcao !== 'entrada' || l.fim || !p) return false;
+      l.quem = p.id; l.atendeu_em = l.atendeu_em || atendeu; return true;
+    },
     async abertas(antesDe) {
-      return [...b.ligacoes.values()].filter((l) => l.canal === 'central' && l.direcao === 'saida' && !l.fim && new Date(l.inicio) < antesDe)
+      return [...b.ligacoes.values()].filter((l) => l.canal === 'central' && !l.fim && new Date(l.inicio) < antesDe)
         .map((l) => ({ id: l.id, inicio: l.inicio }));
     },
     assinarPerfis(cb) { b.ouvintes.push(cb); return () => { b.ouvintes = b.ouvintes.filter((x) => x !== cb); }; },

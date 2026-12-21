@@ -73,19 +73,18 @@ function criarCentral({ url, usuario, senha, fetch = globalThis.fetch, permitir 
     async trocarDid(ramal, did) { await recriarEndpoint(ramal, did); },
     async limite(n) { await ari('POST', `/asterisk/variable?variable=MAX_CANAIS&value=${encodeURIComponent(String(n))}`); },
     // ids de ligação (TP_LIGACAO) com canal vivo agora
+    // ids de ligação (TP_LIGACAO) com canal vivo agora. Se algum canal não responder, falha inteira:
+    // uma lista incompleta faria a varredura fechar uma ligação viva
     async canaisVivos() {
       const l = (await ari('GET', '/channels')) || [];
       const ids = new Set();
       for (const c of l) {
-        const v = c.channelvars?.TP_LIGACAO;
-        if (v && UUID.test(v)) ids.add(v);
-      }
-      // os canais da lista não trazem channelvars em todas as versões: pergunta um a um
-      if (!ids.size) {
-        for (const c of l) {
-          const r = await ari('GET', `/channels/${encodeURIComponent(c.id)}/variable?variable=TP_LIGACAO`, null, { aceitar404: true }).catch(() => null);
-          if (r?.value && UUID.test(r.value)) ids.add(r.value);
+        let v = c.channelvars ? c.channelvars.TP_LIGACAO : undefined;
+        if (v === undefined) {
+          const r = await ari('GET', `/channels/${encodeURIComponent(c.id)}/variable?variable=TP_LIGACAO`, null, { aceitar404: true });
+          v = r?.value;
         }
+        if (v && UUID.test(v)) ids.add(v);
       }
       return [...ids];
     },

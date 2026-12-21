@@ -174,9 +174,39 @@ function criarPonte({ base, central, cfg, agora = () => new Date(), log = () => 
     return [dono ? dial([dono.ramal]) : '', dial(recentes), dial(comercial)].join('|');
   }
 
+  // saída: o Asterisk só completa a ligação se o X-Ligacao for uma ligação aberta, recente (2 min), do dono do ramal
+  // e para o número discado; cada id vale uma vez
+  const usados = new Map();
+  async function autorizar(id, ramal, numero) {
+    const t = agora().getTime();
+    for (const [k, v] of usados) if (t - v > 10 * 60 * 1000) usados.delete(k);
+    if (!UUID.test(id) || !RAMAL_OK.test(ramal) || usados.has(id)) return false;
+    const n = foneNormal(numero);
+    if (!n) return false;
+    let ok = false;
+    try { ok = await base.autorizar(id, ramal, n); } catch (e) { log('autorizar: ' + e.message); return false; }
+    if (ok) usados.set(id, t);
+    return ok;
+  }
+  // entrada: a ligação nasce quando chega (dono do DID; sem dono, o primeiro ramal da rota) e passa para quem atender
+  async function entrada(did, de, r) {
+    const primeiro = /PJSIP\/([0-9]{2,6})/.exec(String(r).split('|').find((x) => x) || '');
+    const x = await base.entrada(foneNormal(de), foneNormal(did), primeiro ? primeiro[1] : null);
+    return x ? `${x.id}|${x.protocolo}` : '';
+  }
+
   async function interno(req, res) {
     try {
       const u = new URL(req.url, 'http://ponte');
+      const q = (k) => u.searchParams.get(k) || '';
+      const texto = (t) => { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(t); };
+      if (req.method === 'GET' && u.pathname === '/autorizar') return texto((await autorizar(q('id').toLowerCase(), q('ramal'), q('numero'))) ? 'sim' : 'nao');
+      if (req.method === 'GET' && u.pathname === '/entrada') return texto(await entrada(q('did'), q('de'), q('r')).catch((e) => { log('entrada: ' + e.message); return ''; }));
+      if (req.method === 'GET' && u.pathname === '/atendeu') {
+        const id = q('id').toLowerCase();
+        const ok = UUID.test(id) && RAMAL_OK.test(q('ramal')) && await base.entradaAtendeu(id, q('ramal'), agora().toISOString()).catch((e) => { log('atendeu: ' + e.message); return false; });
+        return texto(ok ? 'ok' : 'nao');
+      }
       if (req.method === 'GET' && u.pathname === '/rota') {
         const r = await rota(u.searchParams.get('did') || '', u.searchParams.get('de') || '');
         res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end(r);
@@ -198,8 +228,8 @@ function criarPonte({ base, central, cfg, agora = () => new Date(), log = () => 
     log(`limpeza: ${r.apagadas} gravações apagadas`);
     if (cfg.copia) {
       const ontem = grav.hojeSP(new Date(t.getTime() - 864e5));
-      const n = await grav.copiarDoDia({ raiz: cfg.gravacoes, dia: ontem, destino: cfg.copia });
-      log(`cópia: ${n} gravações de ${ontem}`);
+      const c = await grav.copiarDoDia({ raiz: cfg.gravacoes, dia: ontem, destino: cfg.copia, log });
+      log(`cópia: ${c.copiados} gravações copiadas, ${c.falhas.length} para tentar de novo`);
     }
   }
 

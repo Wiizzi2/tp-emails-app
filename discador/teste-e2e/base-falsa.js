@@ -9,7 +9,7 @@ const PG = ['-h', process.env.PGHOST || '/tmp', '-p', process.env.PGPORT || '549
 const lit = (v) => (v === null || v === undefined ? 'null' : `'${String(v).replace(/'/g, "''")}'`);
 const col = (c) => { if (!/^[a-z_]+$/.test(c)) throw new Error('coluna inválida: ' + c); return c; };
 const TABELAS = new Set(['perfis', 'ligacoes']);
-const FUNCOES = new Set(['ligacao_central', 'posso_ouvir']);
+const FUNCOES = new Set(['ligacao_central', 'posso_ouvir', 'ligacao_autorizar', 'ligacao_entrada', 'ligacao_entrada_atendeu']);
 function sql(q) { return execFileSync('psql', [...PG, q], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim(); }
 
 function filtros(params) {
