@@ -92,6 +92,7 @@
 **Files:** Create `docs/discador-contratacao.md` (sem dados sensíveis).
 - [ ] Levantar 3 operadoras VoIP com números de São Paulo, liberação para central própria, SMS (para a fase 2) e preço por minuto; e 2 servidores em São Paulo. Levar ao Gab a comparação com o custo mensal estimado. **Parada: só contrata com o ok dele.**
 - [ ] Com o ok: subir o servidor, instalar `discador/`, criar os 11 números e ramais, aplicar `20_discador.sql` (ok do Gab) e publicar a versão do Ecossistema (ok do Gab).
+- [ ] Texto para a política de privacidade da TP: "As ligações com a TP Consultoria são gravadas para registro e qualidade do atendimento e guardadas por 1 ano." O Gab publica onde a política estiver.
 - [ ] Teste real: uma ligação de cada pessoa para um celular da TP, com gravação ouvida pelo Master.
 - [ ] Duas semanas junto com o Linkus. Registro diário de quedas. Critério: 10 dias úteis seguidos sem queda da central. Se cair, todos voltam para o celular da empresa até voltar.
 - [ ] Ao passar no critério, o Gab cancela o Linkus.
