@@ -1,4 +1,0 @@
-Ecossistema TP 2.11.0
-1. Supabase: SQL Editor, modo Database, rode supabase/16_sdr_feriados.sql (pode rodar mais de uma vez).
-2. GitHub: Actions, release, Run workflow.
-O que muda: login dos SDRs, envio direto ao consultor, devolução com motivo em até 2 dias úteis, gestora dos SDRs, ganhos do SDR e feriados com a decisão do Tom.
