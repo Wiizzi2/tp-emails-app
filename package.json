@@ -18,7 +18,8 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
     "electron-updater": "^6.8.11",
-    "ws": "^8.23.2"
+    "ws": "^8.23.2",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "productName": "Ecossistema TP",
   "private": true,
