@@ -295,3 +295,46 @@ body:has(#lado:not([hidden])) #avisos{left:calc((100% - 534px) / 2);max-width:ca
 .tpnl{width:100%;border-collapse:collapse}.tpnl th,.tpnl td{padding:9px 12px;text-align:right;font-variant-numeric:tabular-nums}.tpnl th:first-child{text-align:left}.tpnl thead th{color:var(--mute);font-weight:500;font-size:14px}.tpnl tr.pes th,.tpnl tr.pes td{font-weight:600;border-top:1px solid var(--line);padding-top:14px}.tpnl tr.dia th{font-weight:400;padding-left:48px;color:var(--mute)}.tpnl tr.dia td{color:#C9DAF0}
 @media(max-width:900px){.lista{grid-template-columns:40px minmax(0,1fr)}.lista .com,.lbt{grid-column:2}.lbt{justify-content:flex-start}.pt,.lnum{grid-template-columns:1fr 1fr}}
 #fLista>*,#lrel>*{flex:none}
+
+/* 2.13 polimento do discador: movimento só em transform/opacity, 150-250 ms, ease-out forte */
+#telbar{transform-origin:50% 0;animation:telEntra .22s var(--out);transition:opacity .16s var(--out),transform .16s var(--out)}
+@keyframes telEntra{from{opacity:0;transform:translateX(-50%) translateY(-14px) scale(.96)}}
+#telbar.sai{opacity:0;transform:translateX(-50%) translateY(-8px) scale(.98);pointer-events:none}
+#telbar>button,#telbar .teltec button,#telpend,.touvir{transition:transform .14s var(--out),background-color .18s ease}
+#telbar>button:active,#telbar .teltec button:active,#telpend:active,.touvir:active{transform:scale(.97)}
+@media(hover:hover) and (pointer:fine){#telbar>button:hover,#telbar .teltec button:hover{background:rgba(124,200,255,.24)}#telbar .tbfim:hover{background:#F0555A}#telbar .tbok:hover{background:#17B78A}}
+#telbar>button:focus-visible,#telpend:focus-visible,.touvir:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+/* estado da ligação: cor do anel e do ícone muda; pulso só enquanto toca */
+#telbar{--ec:#0092FF;transition:opacity .16s var(--out),transform .16s var(--out),box-shadow .2s ease}
+#telbar[data-estado=falando]{--ec:#12A57A}#telbar[data-estado=chegando]{--ec:#FFB84D}
+#telbar{box-shadow:0 0 0 1.5px var(--ec),0 26px 60px -14px #000}
+#telbar .telic{position:relative;background:var(--ec);transition:background-color .2s ease}#telbar[data-estado=chegando] .telic{color:#2E1D00}
+#telbar .telic::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--ec);opacity:0;pointer-events:none}
+#telbar[data-estado=discando] .telic::after,#telbar[data-estado=tocando] .telic::after,#telbar[data-estado=chegando] .telic::after{animation:telPulso 1.4s var(--out) infinite}
+@keyframes telPulso{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(1.7)}}
+.telst{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;background:rgba(0,146,255,.2);color:#BFE3FF;white-space:nowrap}
+.telst::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.telst[data-e=falando]{background:rgba(18,165,122,.22);color:#7BF0C8}.telst[data-e=chegando]{background:rgba(255,184,77,.22);color:#FFD28A}.telst[data-e=fim]{background:rgba(160,200,245,.14);color:#C9DAF0}
+#telbar .teltempo{transition:color .2s ease}#telbar[data-estado=falando] .teltempo{color:#7BF0C8}
+#telpend{transform-origin:0 100%;animation:telEntra2 .22s var(--out)}@keyframes telEntra2{from{opacity:0;transform:translateY(10px) scale(.96)}}
+/* painéis laterais do discador: mesma curva, um pouco mais rápidos */
+#lado #telres,#lado #fLista,#lado #lrel{animation-duration:.26s}#lado .fundo{animation-duration:.2s}
+.telops button{transition:transform .14s var(--out),background-color .18s ease,box-shadow .18s ease}.telops [aria-pressed=true]{background:#0B6BCB;color:#fff;box-shadow:0 0 0 2px #7CC8FF}
+.telops button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+/* listas */
+.lista{transition:background-color .16s ease}@media(hover:hover) and (pointer:fine){.lista:hover{background:rgba(124,200,255,.06)}}
+.lista .ic{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:rgba(0,146,255,.18);color:var(--sky)}
+.lista .lq strong{font-weight:600}.lista .lcont{margin-top:2px}
+#dzL{border:1.5px dashed rgba(160,205,255,.4)}#dzL.solte-ja{border-color:transparent}
+.vazio .b{margin-top:6px}
+#lrel .lnum li{border-left:4px solid var(--n,#7CC8FF)}#lrel .lnum [data-k=entraram]{--n:#2BB673}#lrel .lnum [data-k=repetidos]{--n:#7CC8FF}#lrel .lnum [data-k=bloqueados]{--n:#FFB84D}#lrel .lnum [data-k=invalidos]{--n:#FF6B6B}
+#lrel .lnum [data-k=entraram] b{color:#7BF0C8}#lrel .lnum [data-k=invalidos] b{color:#FFB4B4}
+.linv li{padding:6px 10px;border-radius:10px;background:rgba(255,107,107,.08);color:#FFD0D0}
+.prev tbody tr:nth-child(odd){background:rgba(124,200,255,.05)}
+#fLista .erro:not(:empty),#telres .erro:not(:empty){padding:10px 12px;border-radius:12px;background:rgba(255,107,107,.12)}
+/* painel de ligações */
+.pt span{border-left:4px solid var(--n,#7CC8FF)}.pt span:nth-child(2){--n:#2BB673}.pt span:nth-child(3){--n:#7CC8FF}.pt span:nth-child(4){--n:#FFB84D}
+.tpnl tr.dia td,.tpnl tr.dia th{transition:background-color .14s ease}@media(hover:hover) and (pointer:fine){.tpnl tbody tr:hover>*{background:rgba(124,200,255,.06)}}
+.tpnl tr.dia th{font-variant-numeric:tabular-nums}
+.pper input:focus-visible,.duo button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){#telbar,#telbar.sai,#telpend,#telbar .telic::after{animation:none!important;transition:none!important}#telbar .telic::after{display:none}}
