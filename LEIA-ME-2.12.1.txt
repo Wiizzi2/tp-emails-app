@@ -1,0 +1,3 @@
+Ecossistema TP 2.12.1
+GitHub: Actions, release, Run workflow.
+O que muda: Omint e MedSênior nas operadoras dos e-mails, com logo. Sem SQL novo.
