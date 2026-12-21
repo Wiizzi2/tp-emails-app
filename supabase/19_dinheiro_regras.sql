@@ -43,5 +43,88 @@ begin
   if not found then raise exception 'Este pagamento já estava marcado.'; end if;
 end $$;
 
+-- feriados: o Tom e o Master decidem
+create or replace function public.feriado_salvar(p_dia date, p_nome text, p_trabalha boolean) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not (public.sou_tom() or public.sou_master()) then raise exception 'Só o Tom e o Master decidem os feriados.'; end if;
+  if p_dia is null or p_dia < current_date - 60 or p_dia > current_date + 2000 then raise exception 'Confira a data.'; end if;
+  if not exists (select 1 from feriados where dia = p_dia) and length(trim(coalesce(p_nome,''))) < 2 then raise exception 'Escreva o nome do feriado.'; end if;
+  insert into feriados (dia, nome, trabalha, mudou_em, mudou_por) values (p_dia, coalesce(nullif(left(trim(p_nome),80),''), 'Feriado'), coalesce(p_trabalha,false), now(), auth.uid())
+  on conflict (dia) do update set trabalha = coalesce(p_trabalha, feriados.trabalha), nome = coalesce(nullif(left(trim(p_nome),80),''), feriados.nome), mudou_em = now(), mudou_por = auth.uid();
+  perform feriados_valem();
+end $$;
+create or replace function public.feriado_apagar(p_dia date) returns void language plpgsql security definer set search_path = public as $$
+begin if not (public.sou_tom() or public.sou_master()) then raise exception 'Só o Tom e o Master decidem os feriados.'; end if; delete from feriados where dia = p_dia; perform feriados_valem(); end $$;
+
+-- 1º boleto não pago: o Tom decide no 30º dia (cancelar ou dar novo vencimento)
+create or replace function public.venda_vence(p_cliente uuid, p_vence date) returns void language plpgsql security definer set search_path = public as $$
+declare v public.vendas;
+begin
+  if not public.sou_tom() then perform rd_pegar(p_cliente); end if; if not (public.venda_posso(p_cliente) or public.sou_tom()) then raise exception 'Só o consultor ou a Administração mudam o vencimento.'; end if;
+  select * into v from vendas where cliente_id = p_cliente and boleto_em is null and cancelou_em is null; if not found then raise exception 'Esta venda não espera mais o boleto.'; end if;
+  if p_vence is null or p_vence < current_date - 120 or p_vence > current_date + 180 then raise exception 'Confira o vencimento do 1º boleto.'; end if;
+  update vendas set vence = p_vence where cliente_id = p_cliente; perform rd_evento(p_cliente, 'etapa', 'Vencimento do 1º boleto: de ' || to_char(v.vence,'DD/MM/YYYY') || ' para ' || to_char(p_vence,'DD/MM/YYYY'));
+end $$;
+create or replace function public.venda_cancelar(p_cliente uuid, p_motivo text) returns void language plpgsql security definer set search_path = public as $$
+declare r public.rd_cartoes := case when public.sou_tom() then (select x from rd_cartoes x where cliente_id = p_cliente) else public.rd_pegar(p_cliente) end; m text := nullif(left(trim(coalesce(p_motivo,'')),80),'');
+begin
+  if not (public.venda_posso(p_cliente) or public.sou_tom()) then raise exception 'Só o consultor ou a Administração registram o cancelamento.'; end if;
+  if m is null then raise exception 'Escolha o motivo.'; end if;
+  update vendas set cancelou_em = now(), cancelou_por = auth.uid(), motivo = m where cliente_id = p_cliente and cancelou_em is null; if not found or r.fase <> 'ganho' then raise exception 'Esta venda não pode ser cancelada.'; end if;
+  update rd_cartoes set fase = 'declinado', motivo = m, fechado_em = now(), mudou_em = now(), mudou_por = auth.uid() where cliente_id = p_cliente;
+  perform rd_evento(p_cliente, 'etapa', 'Cliente cancelou depois da venda: ' || m);
+end $$;
+
+-- cadastro duplicado: recusa, registra e avisa
+create table if not exists public.tentativas_dup (cliente_id uuid not null references public.clientes(id) on delete cascade, quem uuid not null references public.perfis(id) on delete cascade,
+  dia date not null default (now() at time zone 'America/Sao_Paulo')::date, em timestamptz not null default now(), primary key (cliente_id, quem, dia));
+alter table public.tentativas_dup enable row level security; revoke all on public.tentativas_dup from public, anon, authenticated; grant select on public.tentativas_dup to authenticated;
+drop policy if exists dup_ler on public.tentativas_dup;
+create policy dup_ler on public.tentativas_dup for select to authenticated using (public.ativo() and (public.pode_distribuir() or public.sou_lider_sdr()));
+do $$ begin if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then begin alter publication supabase_realtime add table public.tentativas_dup; exception when duplicate_object then null; end; end if; end $$;
+create or replace function public.rd_cadastrar(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare eu public.perfis; c public.clientes; dono uuid; f text := nullif(p->>'fase','');
+  v_nome text := nullif(left(trim(coalesce(p->>'nome','')),160),'');
+  v_doc text := public.doc_limpo(p->>'cnpj');
+  v_email text := nullif(lower(trim(coalesce(p->>'email',''))),'');
+begin
+  perform set_config('tp.dist','1',true);
+  select * into eu from perfis where id = auth.uid() and ativo;
+  if eu.id is null then raise exception 'Sem acesso.'; end if;
+  if v_nome is null then raise exception 'Preencha o nome da empresa ou da pessoa.'; end if;
+  if v_doc <> '' and length(v_doc) not in (11,14) then raise exception 'Confira o CNPJ ou CPF: faltam ou sobram números.'; end if;
+  if f is not null and f not in ('leads','sdr','negociacao') then raise exception 'Escolha onde o cliente entra.'; end if;
+  if v_doc <> '' then select * into c from clientes where public.doc_limpo(cnpj) = v_doc limit 1; end if;
+  if c.id is null and v_email is not null then select * into c from clientes where lower(email) = v_email order by created_at limit 1; end if;
+  if c.id is not null then
+    if not public.vejo_cliente(c.id) then
+      -- fica registrado e avisa quem distribui; uma vez por pessoa, cliente e dia
+      insert into tentativas_dup (cliente_id, quem) values (c.id, eu.id) on conflict do nothing;
+      return jsonb_build_object('erro', 'Este cliente já está na TP com outra pessoa. A gestora dos SDRs e o gestor foram avisados.'); end if;
+    if exists (select 1 from rd_cartoes where cliente_id = c.id) then return jsonb_build_object('cliente_id', c.id, 'existe', true); end if;
+    if public.rd_dia_a_dia(c.id) then raise exception 'Já é cliente TP e está no dia a dia. Ele não entra no RD.'; end if;
+  end if;
+  dono := c.consultor_id;
+  if dono is null and eu.papel = 'consultor' and not (eu.lider_sdr and nullif(p->>'consultor_id','') is not null) then dono := eu.id;
+  elsif dono is null and (public.pode_distribuir() or eu.papel = 'sdr' or eu.lider_sdr) and nullif(p->>'consultor_id','') is not null then
+    select id into dono from perfis where id = (p->>'consultor_id')::uuid and ativo and papel in ('consultor','gestor');
+    if dono is null then raise exception 'Escolha um consultor ativo.'; end if;
+  end if;
+  f := coalesce(f, case when eu.papel = 'sdr' then 'sdr' when dono is not null then 'negociacao' else 'leads' end);
+  if f = 'negociacao' and dono is null then raise exception 'Para entrar em Negociação, escolha quem vai atender.'; end if;
+  if c.id is null then
+    insert into clientes (nome, contato, cnpj, email, telefone, criado_por)
+    values (v_nome, nullif(left(trim(coalesce(p->>'contato','')),120),''), nullif(left(trim(coalesce(p->>'cnpj','')),20),''), v_email,
+            nullif(left(trim(coalesce(p->>'telefone','')),30),''), eu.id) returning * into c;
+    perform rd_evento(c.id, 'cadastro', 'Cliente cadastrado · ' || c.codigo);
+  end if;
+  if dono is distinct from c.consultor_id then update clientes set consultor_id = dono, updated_at = now() where id = c.id; end if;
+  insert into rd_cartoes (cliente_id, fase, dados, sdr_id, criado_por, recebido_em, mudou_por, dist_para, dist_por, dist_em)
+  values (c.id, f, rd_limpa(p), case when eu.papel = 'sdr' then eu.id end, eu.id, case when dono is not null then now() end, eu.id,
+          case when dono <> eu.id then dono end, case when dono <> eu.id then eu.id end, case when dono <> eu.id then now() end);
+  return jsonb_build_object('cliente_id', c.id, 'codigo', c.codigo, 'existe', false);
+end $$;
+
 revoke all on function public.pag_conferir(uuid,jsonb) from public, anon, authenticated;
 notify pgrst, 'reload schema';

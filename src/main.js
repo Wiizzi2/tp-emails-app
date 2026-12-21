@@ -257,6 +257,7 @@ function avisar(tipo, dados) {
   if (mail && !/^rd_/.test(tipo)) mail.webContents.send('tp:evento', tipo, dados);
   if (tipo === 'sessao' && !dados) { prontos.clear(); soltos.clear(); anexo = null; irPara('inicio'); fecharMail(); }
   if (tipo === 'rd_recebi') notificar('Novo cliente para você', 'Um cliente foi entregue para você. Abra o RD para falar com ele.', 'abrir_rd');
+  if (tipo === 'rd_duplicado') notificar('Cadastro repetido', (dados && dados.quem ? dados.quem.split(' ')[0] : 'Alguém') + ' tentou cadastrar um cliente que já está na TP. Abra o RD para ver.', 'abrir_rd');
   if (tipo === 'rd_devolvido') notificar('Cliente voltou para você', 'Abra o RD para ver o motivo e enviar de novo.', 'abrir_rd');
   if (tipo === 'rd_distribuir') notificar('Cliente para distribuir', 'Um cliente qualificado espera um consultor.', 'abrir_rd', true);
   if (tipo === 'recado') {
@@ -311,7 +312,11 @@ async function conferirBoletos() {
   const eu = base.ativo() && base.quem(); if (!eu || !eu.ativo || new Date().getHours() < 9) return;
   const dia = PAG.dataSP(Date.now()); if (readCfg().bolDia === dia || Date.now() - boletando < 600000) return; boletando = Date.now();
   try {
-    const r = await base.api.vendasLista(); if (!r || r.erro || !r.dados) return; const adm = ['adm', 'select'].includes(eu.papel), l = r.dados.l.filter(v => !v.boleto && !v.cancelou && v.vence < dia && (adm || v.consultor === eu.id)); if (!l.length) return;
+    const r = await base.api.vendasLista(); if (!r || r.erro || !r.dados) return; const adm = ['adm', 'select'].includes(eu.papel), tom = eu.membro === 'tom', atr = v => PAG.entre(v.vence, dia), aberto = r.dados.l.filter(v => !v.boleto && !v.cancelou && v.vence < dia);
+    /* consultor e ADM: no 1º, 7º e 15º dia de atraso. Tom: a partir do 30º, até decidir */
+    const dec = tom ? aberto.filter(v => atr(v) >= 30) : [], l = aberto.filter(v => [1, 7, 15].includes(atr(v)) && (adm || v.consultor === eu.id));
+    if (dec.length) { const c0 = readCfg(); c0.bolDia = dia; writeCfg(c0); notificar(dec.length === 1 ? 'Boleto sem pagar há 30 dias' : dec.length + ' boletos sem pagar há 30 dias', dec.slice(0, 3).map(v => v.nome).join(', ') + '. Abra o cliente e decida: cancelar a venda ou dar novo vencimento.', 'abrir_rd', true, true); return; }
+    if (!l.length) return;
     const c = readCfg(); c.bolDia = dia; writeCfg(c); notificar(l.length === 1 ? 'Boleto do cliente venceu' : l.length + ' boletos de clientes venceram', l.slice(0, 3).map(v => v.nome).join(', ') + (l.length > 3 ? ' e outros' : '') + '. Confira se pagou e anexe o comprovante.', 'abrir_rd', false, true);
   } catch {}
 }

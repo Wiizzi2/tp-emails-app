@@ -13,4 +13,19 @@ insert into r(n,got,want) select 'VT com valor de dia errado', pg_temp.cf('Ana S
 insert into r(n,got,want) select 'fixo acima do combinado', pg_temp.cf('Ana SDR', '[{"t":"fixo","v":2000}]'), 'O valor não bate com a conta da base. Atualize o programa.';
 insert into r(n,got,want) select 'item desconhecido', pg_temp.cf('Ana SDR', '[{"t":"premio","v":50}]'), 'O valor não bate com a conta da base. Atualize o programa.';
 insert into r(n,got,want) select 'pagar usa a conferência', pg_temp.tenta($$select pag_pagar(pg_temp.p('Ana SDR'),'2026-12-01','2026-12-15','2026-12-15','[{"t":"fixo","v":2000}]',2000,null,null)$$), 'O valor não bate com a conta da base. Atualize o programa.';
+
+-- feriados: Master também decide; histórico guarda quem
+select pg_temp.como('c2'); select feriado_salvar('2026-12-25',null,true); reset role;
+insert into r(n,got,want) select 'Master decide feriado', (trabalha and mudou_por='00000000-0000-0000-0000-0000000000c2')::text, 'true' from feriados where dia='2026-12-25'; set role authenticated;
+select pg_temp.como('f1'); insert into r(n,got,want) select 'consultor não decide feriado', pg_temp.tenta($$select feriado_salvar('2026-12-25',null,false)$$), 'Só o Tom e o Master decidem os feriados.';
+-- 1º boleto: o Tom pode mudar o vencimento e cancelar
+select pg_temp.como('c1');
+insert into r(n,got,want) select 'Tom muda vencimento', pg_temp.tenta($$select venda_vence((select env from vx), current_date + 15)$$), 'passou';
+-- duplicado: recusa, mas fica registrado e avisa
+reset role; update clientes set cnpj='11.222.333/0001-81' where id=(select um from vx); set role authenticated; select pg_temp.como('d1');
+insert into r(n,got,want) select 'duplicado recusa', rd_cadastrar('{"nome":"Copia","cnpj":"11.222.333/0001-81","fase":"sdr"}')->>'erro', 'Este cliente já está na TP com outra pessoa. A gestora dos SDRs e o gestor foram avisados.';
+select rd_cadastrar('{"nome":"Copia","cnpj":"11.222.333/0001-81","fase":"sdr"}'); reset role;
+insert into r(n,got,want) select 'uma tentativa por dia', count(*)::text, '1' from tentativas_dup; set role authenticated;
+select pg_temp.como('b1'); insert into r(n,got,want) select 'gestora vê a tentativa', count(*)::text, '1' from tentativas_dup;
+select pg_temp.como('f1'); insert into r(n,got,want) select 'consultor não vê', count(*)::text, '0' from tentativas_dup;
 select case when got is not distinct from want then 'ok   ' else 'FALHA' end||' '||n||case when got is not distinct from want then '' else ' got='||coalesce(got,'null')||' want='||coalesce(want,'null') end from r order by i;

@@ -119,6 +119,7 @@ function iniciarTempoReal() {
     .subscribe();
   /* canal próprio: se a base ainda não tiver o RD, os recados e o chat não são afetados */
   canalRd = sb.channel('tp-rd-' + eu.id)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tentativas_dup' }, async p => { const t = p.new || {}; if (!eu || t.quem === eu.id) return; push('rd_duplicado', { quem: await nomeDe(t.quem), cliente_id: t.cliente_id }); })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'rd_cartoes' }, p => {
       push('rd', null);
       const t = p.new || {}; if (!eu || !t.cliente_id) return;
@@ -197,7 +198,7 @@ const rd = {
   rdEtapa: (id, etapa, motivo, detalhe) => rpc('rd_etapa', { p_cliente: id, p_etapa: etapa, p_motivo: motivo || null, p_detalhe: detalhe || null }),
   rdFase: (id, f, quando, motivo, detalhe) => rpc('rd_fase', { p_cliente: id, p_fase: f, p_quando: quando || null, p_motivo: motivo || null, p_detalhe: detalhe || null }),
   rdRetorno: (id, quando, texto, tipo) => rpc('rd_retorno', { p_cliente: id, p_quando: quando || null, p_texto: texto || null, p_tipo: tipo || 'nota' }),
-  rdCadastrar: (p) => rpc('rd_cadastrar', { p }),
+  rdCadastrar: async (p) => { const r = await rpc('rd_cadastrar', { p }); return r.dados && r.dados.erro ? { erro: r.dados.erro } : r; },
   rdMover: (id, m) => rpc('rd_mover', { p_cliente: id, p_etapa: m.etapa || null, p_retorno: m.retorno || null, p_texto: m.texto || null, p_tipo: m.tipo || 'nota' }),
   rdDistribuir: (id, quem) => rpc('rd_distribuir', { p_cliente: id, p_consultor: quem }),
   rdDevolver: (id, m) => rpc('rd_devolver', { p_cliente: id, p_motivo: m }), rdReativar: (id, quem) => rpc('rd_reativar', { p_cliente: id, p_pessoa: quem }), sdrAcompanha: () => rpc('sdr_acompanha'),
