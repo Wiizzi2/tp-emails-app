@@ -1,0 +1,11 @@
+Ecossistema TP 2.15.0
+1. Supabase: nada para rodar. A base não muda.
+2. GitHub: Actions, release, Run workflow.
+O que muda:
+- Funil do RD sem a coluna Ligação. Quem estava em Ligação sem data marcada ("Vou ligar") aparece em Novos, com a cor de Ligação. Retorno que venceu ou é para hoje fica em Retorno curto, com o aviso de atrasado ou de hoje. Nenhum cartão sai do funil.
+- Retorno curto e Retorno longo agora dividem uma coluna. Clique no título "Retorno curto" para trocar para "Retorno longo" (e voltar), como em Novos (Leads ou SDR). Soltar um cartão nessa coluna abre o relógio com datas da escolha do título.
+- Na base nada muda: o retorno continua sendo um só, e a data é que diz se é curto (até 30 dias) ou longo (mais de 30 dias). Retorno longo continua retorno longo.
+- Sons no discador (modo demonstração e telefone de verdade): toque de chamada, duas notas quando atendem, duas notas mais graves ao desligar e um tique quando o resultado é salvo ou o SMS sai. São curtos e baixos, feitos no próprio programa, sem arquivo e sem internet.
+- Para desligar os sons: menu da conta, "Sons das ligações" (ou a chave "Sons" na faixa da demonstração). Fica guardado para cada pessoa.
+- Se a central já manda o próprio toque de chamada, o programa não toca o dele por cima.
+- Três visuais em teste para o Início e o Funil (A, B e C). O visual de sempre continua o padrão; os novos só aparecem quando forem escolhidos.

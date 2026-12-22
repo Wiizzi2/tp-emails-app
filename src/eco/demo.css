@@ -166,3 +166,4 @@
   .dm-linha[data-dm-st=caiu],.dm-linha[data-dm-st=atendeu]{transform:none}
 }
 #cDemo::after{content:'';margin-left:auto;width:9px;height:9px;border-radius:50%;background:rgba(160,200,245,.3)}#cDemo[aria-checked=true]::after{background:#FFC45C;box-shadow:0 0 0 3px rgba(255,196,92,.25)}
+#cSom::after{content:'';margin-left:auto;width:9px;height:9px;border-radius:50%;background:rgba(160,200,245,.3)}#cSom[aria-checked=true]::after{background:#7EE0A8;box-shadow:0 0 0 3px rgba(126,224,168,.22)}
