@@ -1,4 +1,4 @@
-Ecossistema TP 2.13.1
+Ecossistema TP 2.13.2
 1. Supabase: SQL Editor, modo Database, rode nesta ordem: supabase/20_discador.sql, supabase/21_discador_central.sql, supabase/22_discador_listas.sql e supabase/23_discador_proximo.sql (cada um pode rodar mais de uma vez). Eles ainda não estão na base de produção.
 2. GitHub: Actions, release, Run workflow.
 O que muda: telefone no Ecossistema. Botão Ligar no cliente, barra da ligação com o protocolo, resultado em um clique, Registrar ligação (WhatsApp ou celular), ligações no histórico com ▶ para quem pode ouvir, e Ramal, Número e WhatsApp em Acessos (só o Master).
@@ -10,3 +10,5 @@ Correções da 2.13.1:
 - Fotos: quem não está na lista fixa de fotos (SDRs, gente nova) aparece com a foto do Pagar no cartão do RD, no cliente, na lista de enviados do SDR e no painel de ligações. Telas abertas antes de as fotos chegarem se redesenham sozinhas.
 - E-mails: quem entra e não está na lista fixa manda como ele mesmo, com a foto do Pagar recortada no mesmo círculo das outras.
 - E-mails: Omint e MedSênior também na faixa "Comparo as principais operadoras" (agora em duas linhas), MedSênior na lista de operadoras e nas coberturas da coparticipação, e a ordem dos logos igual à das operadoras.
+Correções da 2.13.2 (não precisa de SQL novo):
+- Fotos em Acessos e no Chat (no RD e na tela de E-mails): quem não está na lista fixa aparece com a foto do Pagar. A ligação é pelo e-mail de login: pessoa sem e-mail no Pagar continua com as iniciais.
