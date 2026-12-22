@@ -251,6 +251,9 @@ const rd = {
   sdrFotos: () => rpc('sdr_fotos'),
   /* a venda: o comprovante do boleto vira documento do cliente e é ligado a ela */
   vendasLista: () => rpc('vendas_lista'), meusGanhos: () => rpc('meus_ganhos'), fdiQuadro: () => rpc('fdi_quadro'),
+  /* aba Clientes (ADM, TP Select, gestor e Master): a base faz a conta e recusa quem não pode ver. Sem o arquivo 25, avisa */
+  clientesPainel: async () => { const [p, l] = await Promise.all([rpc('clientes_painel'), rpc('clientes_lista_painel')]); if (p.erro || l.erro) { const e = p.erro || l.erro; return /clientes_(painel|lista_painel)/.test(e) && /schema cache|does not exist|could not find/i.test(e) ? { erro: 'Falta rodar o arquivo 25 no Supabase.', sem_25: true } : { erro: e }; } return { dados: { painel: p.dados, lista: l.dados || [] } }; },
+  clientesInfoSalvar: (id, p) => rpc('clientes_info_salvar', { p_cliente: id, p: p || {} }),
   vendaConcluir: (id, p) => rpc('venda_concluir', { p_cliente: id, p }), vendaCorrigir: (id, p) => rpc('venda_corrigir', { p_cliente: id, p }), vendaVence: (id, d) => rpc('venda_vence', { p_cliente: id, p_vence: d }),
   vendaCancelar: (id, m) => rpc('venda_cancelar', { p_cliente: id, p_motivo: m }), vendaDescontar: (id, c, s) => rpc('venda_descontar', { p_cliente: id, p_consultor: !!c, p_sdr: !!s }),
   vendaBoleto: async (id, nome, bytes) => {

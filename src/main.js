@@ -196,7 +196,7 @@ async function sair(t) {
   return true;
 }
 const ID = /^[0-9a-f-]{36}$/i;
-ipcMain.handle('eco:ir', (e, t) => ['inicio', 'rd', 'adm', 'email', 'pag', 'ganhos'].includes(t) ? sair(t) : false);
+ipcMain.handle('eco:ir', (e, t) => ['inicio', 'rd', 'adm', 'email', 'pag', 'ganhos', 'cli'].includes(t) ? sair(t) : false);
 /* do E-mails para o RD: no cartão do cliente ou no cadastro */
 ipcMain.handle('eco:rd', async (e, id) => { const r = await sair('rd'); if (r === true && (id === 'novo' || ID.test(id || ''))) win.webContents.send('tp:evento', 'abrir_cartao', { id }); return r; });
 /* documento: abre no navegador por um link que vale 1 minuto */

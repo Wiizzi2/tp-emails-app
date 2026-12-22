@@ -1,0 +1,18 @@
+Ecossistema TP 2.16.0
+1. Supabase: SQL Editor, modo Database, rode supabase/25_clientes_painel.sql (pode rodar mais de uma vez). Ele precisa do 01 ao 24 já rodados.
+   O 25 não muda nenhum cliente, cartão, venda, vida ou pagamento: só cria uma tabela nova (vazia) para as correções da aba Clientes e as funções que fazem as contas.
+   Sem o 25, a aba Clientes avisa "Falta atualizar a base" e o resto do programa continua funcionando.
+2. GitHub: Actions, release, Run workflow.
+O que muda:
+- Aparência: no menu da conta (clique na sua foto), escolha entre Atual, Vidro, Sólido e Claro. Muda o Início e o Funil na hora, sem reiniciar. Cada pessoa tem a sua, guardada no computador; quem não escolheu continua com a Atual.
+- No visual Claro, o texto da gaveta do cartão no Funil volta a aparecer (ficava escuro sobre o fundo escuro).
+- Nova aba Clientes no menu, só para a Administração, o TP Select, os gestores e o Master. Consultor e SDR não veem a aba, e a base recusa os números para eles.
+- No alto, a carteira da TP em números: clientes, CNPJs, vidas, valor mensal e o próximo reajuste (com o cliente).
+- CNPJs por operadora: quantos CNPJs diferentes há em cada operadora, com as vidas e o valor mensal de cada uma. Todas as operadoras aparecem, inclusive Omint e MedSênior; as sem cliente ficam apagadas. Clique numa operadora para ver os clientes dela.
+- Reajustes: quantos caem em 30, 60 e 90 dias e a lista dos próximos (empresa ou família). Quem só tem o mês informado no RD aparece com o mês.
+- Este mês e o funil: ganhos no mês, clientes sem consultor e quantos estão em cada etapa do funil.
+- Embaixo, todos os clientes com o cartão (etapa, consultor, operadora, plano, vidas, valor e reajuste), com busca e filtros por situação, etapa, operadora e consultor. Começa mostrando a carteira, que é o que os números do alto contam.
+- Ao abrir um cliente, a ADM, o TP Select, o gestor e o Master corrigem vidas, valor mensal, data do reajuste e operadora. Em branco vale o que já está na base; cada campo diz de onde vem o número (vidas cadastradas, venda concluída, cartão do RD). A correção fica no histórico do cliente.
+- De onde vêm os números: vidas = correção da aba > vidas cadastradas na implantação > cartão do RD; valor mensal = correção > venda concluída (não cancelada) > soma das vidas > cartão do RD; reajuste = correção > aniversário da vigência > mês informado no RD.
+- Contam na carteira os clientes que fecharam pelo RD e os que já eram da TP antes do RD. Venda cancelada, cliente declinado e cliente no funil ficam fora dos números do alto.
+- Em janela baixa, o menu da esquerda fica mais compacto para a sua foto continuar à vista.
