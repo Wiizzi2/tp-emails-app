@@ -369,7 +369,7 @@ const api = {
   cliente: async (id) => {
     try {
       const [c, e, ev, b, t] = await Promise.all([
-        sb.from('clientes').select('*, consultor:perfis!clientes_consultor_id_fkey(nome,membro)').eq('id', id).single(),
+        sb.from('clientes').select('*, consultor:perfis!clientes_consultor_id_fkey(id,nome,membro)').eq('id', id).single(),
         sb.from('envios').select('id,modelo,assunto,created_at,autor:perfis!envios_enviado_por_fkey(nome)').eq('cliente_id', id).order('created_at', { ascending: false }).limit(100),
         sb.from('eventos').select('id,tipo,descricao,created_at,autor:perfis(nome)').eq('cliente_id', id).order('created_at', { ascending: false }).limit(200),
         sb.from('beneficiarios').select('*').eq('cliente_id', id).order('created_at'),

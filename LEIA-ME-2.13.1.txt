@@ -1,0 +1,12 @@
+Ecossistema TP 2.13.1
+1. Supabase: SQL Editor, modo Database, rode nesta ordem: supabase/20_discador.sql, supabase/21_discador_central.sql, supabase/22_discador_listas.sql e supabase/23_discador_proximo.sql (cada um pode rodar mais de uma vez). Eles ainda não estão na base de produção.
+2. GitHub: Actions, release, Run workflow.
+O que muda: telefone no Ecossistema. Botão Ligar no cliente, barra da ligação com o protocolo, resultado em um clique, Registrar ligação (WhatsApp ou celular), ligações no histórico com ▶ para quem pode ouvir, e Ramal, Número e WhatsApp em Acessos (só o Master).
+O telefone só funciona depois que a central estiver instalada e o endereço dela for colocado em "ponte" no config.json. Sem ele, nada muda para a equipe.
+Listas e painel: as abas Listas (importar planilha .xlsx ou .csv, escolher as colunas, ver a prévia, ligar para o próximo; o gestor e o Master trocam o dono) e Ligações (por pessoa e por dia, com o mesmo alcance do RD) aparecem no RD quando o telefone está ligado. ADM e TP Select não veem Listas. O SQL 22 acrescenta a troca de dono da lista; o SQL 23 faz a base escolher o próximo contato (a regra das 3 tentativas em 7 dias fica num lugar só) e contar as listas de uma vez.
+Também entra a 2.12.1: Omint e MedSênior nas operadoras dos e-mails, com logo.
+Correções da 2.13.1:
+- O visual do discador tinha mudado telas que já existiam (lista de A cumprir, Pedidos e Histórico da ADM, estados vazios, painéis laterais, escolha de pessoas). Agora o discador usa nomes próprios e essas telas voltaram a ficar como na 2.12.1.
+- Fotos: quem não está na lista fixa de fotos (SDRs, gente nova) aparece com a foto do Pagar no cartão do RD, no cliente, na lista de enviados do SDR e no painel de ligações. Telas abertas antes de as fotos chegarem se redesenham sozinhas.
+- E-mails: quem entra e não está na lista fixa manda como ele mesmo, com a foto do Pagar recortada no mesmo círculo das outras.
+- E-mails: Omint e MedSênior também na faixa "Comparo as principais operadoras" (agora em duas linhas), MedSênior na lista de operadoras e nas coberturas da coparticipação, e a ordem dos logos igual à das operadoras.
