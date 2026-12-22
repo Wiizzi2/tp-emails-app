@@ -338,3 +338,16 @@ body:has(#lado:not([hidden])) #avisos{left:calc((100% - 534px) / 2);max-width:ca
 .dz-tpnl tr.dz-dia th{font-variant-numeric:tabular-nums}.dz-tpnl tr.dz-dia{font-size:17px}
 .dz-pper input:focus-visible,#pnl .duo button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){#telbar,#telbar.sai,#telpend,#telbar .dz-ic::after{animation:none!important;transition:none!important}#telbar .dz-ic::after{display:none}}
+/* 2.14 · FDI: a reserva de cada consultor (Pagar > FDIs e Meus ganhos > FDIs) */
+.fdi-w{flex:1;min-height:0;overflow:auto;padding:2px 8px 30px 2px;display:flex;flex-direction:column;gap:16px}
+.fdi-nota{display:flex;gap:10px;align-items:flex-start;color:#DBEBF6;max-width:900px;line-height:1.5}.fdi-nota svg{color:var(--sky);margin-top:2px}
+.fdi-anos{align-self:flex-start}
+.fdi-p{padding:18px 22px;flex:none}.fdi-p>header{display:flex;align-items:center;gap:14px}.fdi-p>header .foto,.fdi-p>header .ini{width:46px;height:46px;font-size:16px}
+.fdi-q{flex:1}.fdi-q small{display:block;color:var(--mute);font-size:14px;margin-top:2px}
+.fdi-tot{text-align:right}.fdi-tot small{display:block;color:var(--mute);font-size:13.5px}.fdi-tot strong{display:block;font-size:27px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fdi-l{margin-top:12px}.fdi-l li{display:grid;grid-template-columns:40px minmax(0,1fr) auto 128px;gap:14px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}
+.fdi-l strong{display:block;font-weight:600}.fdi-l small{display:block;color:var(--mute);font-size:13.5px}.fdi-l li>b{text-align:right;font-size:18px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fdi-ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(124,200,255,.12);color:var(--sky)}
+.fdi-l li.fdi-x>b{text-decoration:line-through;color:var(--mute)}.fdi-l li.fdi-vazio{display:block;color:var(--mute);padding:14px 0 4px}
+.fdi-l1 svg{color:#C9BCFF}
+@media(max-width:1280px){.fdi-l li{grid-template-columns:40px minmax(0,1fr) auto 110px;gap:10px}.fdi-tot strong{font-size:23px}}

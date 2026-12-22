@@ -250,7 +250,7 @@ const rd = {
   pagFoto: (id, foto) => rpc('pag_foto', { p_pessoa: id, p_foto: foto || null }),
   sdrFotos: () => rpc('sdr_fotos'),
   /* a venda: o comprovante do boleto vira documento do cliente e é ligado a ela */
-  vendasLista: () => rpc('vendas_lista'), meusGanhos: () => rpc('meus_ganhos'),
+  vendasLista: () => rpc('vendas_lista'), meusGanhos: () => rpc('meus_ganhos'), fdiQuadro: () => rpc('fdi_quadro'),
   vendaConcluir: (id, p) => rpc('venda_concluir', { p_cliente: id, p }), vendaCorrigir: (id, p) => rpc('venda_corrigir', { p_cliente: id, p }), vendaVence: (id, d) => rpc('venda_vence', { p_cliente: id, p_vence: d }),
   vendaCancelar: (id, m) => rpc('venda_cancelar', { p_cliente: id, p_motivo: m }), vendaDescontar: (id, c, s) => rpc('venda_descontar', { p_cliente: id, p_consultor: !!c, p_sdr: !!s }),
   vendaBoleto: async (id, nome, bytes) => {

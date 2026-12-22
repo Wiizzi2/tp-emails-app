@@ -1,0 +1,12 @@
+Ecossistema TP 2.14.0
+1. Supabase: SQL Editor, modo Database, rode supabase/24_fdi.sql (pode rodar mais de uma vez). Ele não depende do discador; se o 20, o 21, o 22 e o 23 ainda não foram rodados, rode-os antes, na ordem, como diz o LEIA-ME-2.13.2.txt.
+   Rode o 24 ANTES de instalar a 2.14.0 em qualquer computador: sem ele, o programa novo não consegue confirmar pagamentos de consultor. E depois do 24, a 2.13 não consegue mais pagar consultor (a base pede o FDI): atualize o computador do Tom junto.
+2. GitHub: Actions, release, Run workflow.
+O que muda: FDI.
+- Em toda venda de consultor (quem recebe pelas próprias vendas), 10% do que ele leva na venda (comissão menos as custas do advogado) fica na reserva. No pagamento aparece em cada venda a linha "FDI (10%) — fica na reserva até dezembro", e ele recebe 90%.
+- SDR e ADM não têm FDI.
+- No último pagamento de dezembro entra a linha "FDI do ano liberado", com tudo o que foi guardado no ano. Em janeiro a reserva começa do zero.
+- Nova aba FDIs: em Pagar, o Tom e o Master veem cada consultor, venda por venda, o que está na reserva, o que ainda vai ser guardado e o que já foi liberado. Em Meus ganhos, o consultor vê só o dele.
+- Venda cancelada com a comissão descontada: volta só o que o consultor recebeu (90%). O FDI dela fica com a TP.
+- Pagamentos feitos antes da 2.14 não mudam e não entram no FDI.
+- A base confere o FDI: um pagamento sem ele, com o valor errado ou com o FDI do ano fora de dezembro é recusado com "O valor não bate com a conta da base".
